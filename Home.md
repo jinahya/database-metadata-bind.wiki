@@ -2,16 +2,18 @@
 
 `database-metadata-bind` is a Java library that binds `java.sql.DatabaseMetaData` `ResultSet` rows to typed Java objects.
 
-The main entry point is `com.github.jinahya.database.metadata.bind.Context`. A `Context` wraps a `DatabaseMetaData` instance and exposes list-returning methods for the JDBC metadata result sets, such as `getTables`, `getColumns`, `getPrimaryKeys`, `getImportedKeys`, and `getTypeInfo`.
+The main entry point is `com.github.jinahya.database.metadata.bind.Context`. A `Context` wraps a `DatabaseMetaData` instance and exposes typed `List<T>` and `forEach...` methods for JDBC metadata result sets such as `getTables`, `getColumns`, `getPrimaryKeys`, `getImportedKeys`, and `getTypeInfo`.
 
 ## Project Snapshot
 
 | Item | Value |
 | --- | --- |
 | Maven coordinates | `io.github.jinahya:database-metadata-bind` |
-| Current source version | `4.4.1-SNAPSHOT` |
-| Java main source level | `11` |
+| Current source version | `4.5.1-SNAPSHOT` |
+| Java main source level | `17` |
 | Java test source level | `25` |
+| Build Java requirement | JDK `25` or newer |
+| Maven requirement | Maven `3.6.3` or newer |
 | Automatic module name | `com.github.jinahya.database.metadata.bind` |
 | Package | `com.github.jinahya.database.metadata.bind` |
 | License | Apache License 2.0 |
@@ -55,10 +57,18 @@ try (var connection = dataSource.getConnection()) {
 }
 ```
 
-`Context` also has a public constructor for callers that already have a `DatabaseMetaData` instance.
+`Context.newInstance(Connection)` calls `Connection.getMetaData()`. `Context` also has a public constructor for callers that already have a `DatabaseMetaData` instance.
 
 ```java
 var context = new Context(connection.getMetaData());
+```
+
+For large result sets, use the `forEach...` variants to consume bound rows without first building a list.
+
+```java
+context.forEachTable(null, null, "%", null, table -> {
+    // inspect each Table as it is bound
+});
 ```
 
 ## Nulls And Patterns
@@ -68,13 +78,14 @@ The API follows `DatabaseMetaData` conventions:
 * `null` parameters keep the JDBC driver's original meaning, usually "do not narrow by this value" or "not applicable".
 * Pattern parameters such as `schemaPattern`, `tableNamePattern`, and `columnNamePattern` are passed directly to the JDBC driver.
 * Result properties that JDBC may report as SQL `NULL` are exposed as nullable wrapper types or nullable strings.
+* Driver-specific result-set columns that are not mapped by the library are preserved in `MetadataType.getUnknownColumns()`.
 
 ## Wiki Pages
 
-* [[API Reference]]: `Context` methods and the bound result types.
-* [[Model Notes]]: metadata object relationships, unknown columns, nullness, and ordering notes.
-* [[Testing and Build]]: Maven commands, memory database tests, Testcontainers profiles, and external database tests.
-* [[Known Issues]]: current issues noted in the repository analysis document.
+* [[API Reference]]: `Context` methods, convenience sweeps, string-list helpers, and bound result types.
+* [[Model Notes]]: binding behavior, unknown columns, nullness, relationships, comparators, and validation predicates.
+* [[Testing and Build]]: Maven requirements, memory database tests, Testcontainers profiles, and external database tests.
+* [[Known Issues]]: current issues summarized from `doc/issues.md`.
 
 ## External Links
 

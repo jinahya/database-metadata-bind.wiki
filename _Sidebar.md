@@ -5,3 +5,9 @@
 * [[Model Notes]]
 * [[Testing and Build]]
 * [[Known Issues]]
+
+### External
+
+* [Repository](https://github.com/jinahya/database-metadata-bind)
+* [Javadoc](https://javadoc.io/doc/io.github.jinahya/database-metadata-bind)
+* [Maven Central](https://central.sonatype.com/artifact/io.github.jinahya/database-metadata-bind)

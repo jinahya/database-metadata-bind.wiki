@@ -21,6 +21,8 @@ Map<String, Object> unknownColumns = value.getUnknownColumns();
 
 Mapped fields are exposed through typed getters such as `Table.getTableName()`, `Column.getDataType()`, and `PrimaryKey.getKeySeq()`.
 
+Column labels are matched in upper case. Binding first tries `ResultSet.getObject(label)` and direct field assignment. If the JDBC driver returns a value whose runtime type does not directly match the field type, the binder falls back to type-specific JDBC reads for `Boolean`, `Short`, `Integer`, and `Long`, then to `ResultSet.getObject(label, fieldType)`.
+
 ## Nullness
 
 The package is annotated with JSpecify `@NullMarked`, and nullable JDBC values are explicitly marked in source with `@Nullable`.
@@ -30,6 +32,20 @@ Practical implications:
 * catalog and schema values may be `null`;
 * optional remarks, default values, generated-column flags, and driver-dependent metadata may be `null`;
 * JDBC integer and boolean values are exposed as wrapper types where a database or driver may report SQL `NULL`.
+* ported-key catalog, schema, and key-name accessors are nullable.
+
+## Validation Predicates
+
+The current source tree contains plain protected predicate methods for several JDBC specification constraints. These are not Jakarta Bean Validation annotations and do not add a Bean Validation runtime dependency; tests call the predicates directly.
+
+Current examples include:
+
+| Type | Predicate coverage |
+| --- | --- |
+| `Attribute` | REF scope fields and DISTINCT/REF source data type constraints |
+| `Column` | nullable-value enumeration, REF scope fields, and DISTINCT/REF source data type constraints |
+| `IndexInfo` | `tableIndexStatistic` rows requiring null index metadata, zero ordinal position, and non-unique false/null |
+| `VersionColumn` | pseudo-column value enumeration |
 
 ## Relationships
 
@@ -37,19 +53,22 @@ The source contains internal relationship annotations that document how metadata
 
 | Parent | Children |
 | --- | --- |
-| `Catalog` | `Schema`, `Table`, `TablePrivilege`, `Procedure`, `SuperTable`, `SuperType` |
-| `Schema` | `Table`, `TablePrivilege`, `Procedure`, `SuperTable`, `SuperType` |
-| `Table` | `Column`, `ColumnPrivilege`, `PrimaryKey`, `ImportedKey`, `ExportedKey`, `CrossReference`, `IndexInfo`, `TablePrivilege`, `BestRowIdentifier`, `VersionColumn`, `PseudoColumn` |
-| `Column` | `ColumnPrivilege` |
+| `Catalog` | `Table`, `Schema`, `Procedure`, `Function`, `UDT` |
+| `Schema` | `Table`, `Procedure`, `Function`, `UDT` |
+| `Table` | `VersionColumn`, `PseudoColumn`, `TablePrivilege`, `PrimaryKey`, `IndexInfo`, `ImportedKey`, `ExportedKey`, `CrossReference`, `SuperTable`, `Column`, `ColumnPrivilege`, `BestRowIdentifier` |
 | `Procedure` | `ProcedureColumn` |
 | `Function` | `FunctionColumn` |
-| `UDT` | `Attribute`, `SuperType` |
+| `UDT` | `SuperType`, `Attribute` |
 
-Some result types are root-like and not children of another metadata type, including `Catalog`, `TableType`, and `TypeInfo`.
+Some result types are explicitly marked as having no required parent context, including `Catalog`, `Schema`, `Table`, `Procedure`, `Function`, `UDT`, `TableType`, `TypeInfo`, and `ClientInfoProperty`.
 
 ## Ordering
 
 Most JDBC metadata methods define an expected order for their result sets. `Context` preserves the order returned by the JDBC driver. Some model classes also contain comparator helpers for ordering records in the specification's expected order when driver behavior needs to be checked or normalized.
+
+The current source tree uses package-private `comparingInSpecifiedOrder(...)` factories on ordered model classes. Comparator helpers that compare nullable values use `ContextUtils.withDatabaseNullOrdering(Context, Comparator, SortDirection)` so `null` ordering follows the wrapped `DatabaseMetaData` instance. String comparison policy is supplied by the caller through a `Comparator<? super String>`; the library does not impose a collation or case-folding policy.
+
+These comparators model the JDBC-specified comparison keys, not object identity. Distinct rows can compare equal when the specification does not order by every bound column, so they are appropriate for list sorting and test assertions, not as uniqueness comparators for `TreeSet` or `TreeMap`.
 
 Known driver ordering and duplicate issues are tracked from the repository README:
 
@@ -57,6 +76,15 @@ Known driver ordering and duplicate issues are tracked from the repository READM
 * MySQL: duplicate table rows from `DatabaseMetaData#getTables` are linked.
 * PostgreSQL: duplicate function-column rows are linked.
 * SQL Server: procedure ordering issue is linked.
+
+## Context Utilities
+
+`ContextUtils` is public for null-ordering comparator support and otherwise contains package-level binding helpers. Its public pieces are:
+
+| API | Purpose |
+| --- | --- |
+| `ContextUtils.SortDirection` | Describes ascending or descending order for null-ordering decisions. |
+| `ContextUtils.withDatabaseNullOrdering(context, comparator, direction)` | Wraps a comparator with `nullsFirst` or `nullsLast` according to `DatabaseMetaData.nullsAreSortedAtStart`, `nullsAreSortedAtEnd`, `nullsAreSortedLow`, and `nullsAreSortedHigh`. |
 
 ## Scope Of The Library
 

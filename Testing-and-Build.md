@@ -6,7 +6,7 @@
 ./mvnw clean test
 ```
 
-Main sources compile for Java 11. Tests are configured for Java 25 in the current source tree.
+Main sources compile for Java 17. Tests are configured for Java 25, and the Maven Enforcer configuration requires JDK 25 or newer for the build. Maven must be 3.6.3 or newer.
 
 ## Unit Tests
 
@@ -16,10 +16,12 @@ In-memory database coverage in the checked-out source includes:
 
 | Database | Test class | JDBC URL |
 | --- | --- | --- |
-| Derby | `Memory_Derby_Test` | `jdbc:derby:memory:test` |
+| DuckDB | `Memory_Duckdb_Test` | `jdbc:duckdb:` |
 | H2 | `Memory_H2_Test` | `jdbc:h2:mem:test` |
 | HSQLDB | `Memory_Hsql_Test` | `jdbc:hsqldb:mem:test` |
 | SQLite | `Memory_Sqlite_Test` | `jdbc:sqlite::memory:` |
+
+There are also focused H2-based integration-style tests in the regular test source tree, including `Context_ComparingInSpecifiedOrder_Test` and `Context_DirectMetadataMapping_IT`. Files ending in `*IT.java` are excluded by Surefire unless the Failsafe profile is used.
 
 ## Integration Tests
 
@@ -45,7 +47,7 @@ The external tests also accept a `catalog` system property in the test source.
 
 ## Testcontainers Profiles
 
-The project defines separate profiles that add Testcontainers dependencies and test source directories.
+The project defines separate profiles that add Testcontainers dependencies and test source directories. Use the base `testcontainers` profile together with one database-specific profile.
 
 | Profile | Adds tests from |
 | --- | --- |
@@ -71,7 +73,7 @@ Example:
 | DB2 | `ibmcom/db2:latest` |
 | MariaDB | `mariadb:latest` |
 | MySQL | `mysql:8` |
-| Oracle Free | `container-registry.oracle.com/database/free:latest-lite` |
+| Oracle Free | `gvenzl/oracle-free:slim-faststart` |
 | Oracle XE | `gvenzl/oracle-xe:latest-faststart` |
 | PostgreSQL | `postgres:latest` |
 | SQL Server | `mcr.microsoft.com/mssql/server:2022-latest` |
@@ -82,8 +84,11 @@ Docker must be available for Testcontainers profiles.
 
 The Maven build configures:
 
+* Java 17 main compilation and Java 25 test compilation;
+* Maven Enforcer checks for dependency convergence, JDK 25+, and Maven 3.6.3+;
 * Error Prone and NullAway as compiler annotation processors;
 * JSpecify annotations for nullness;
+* Mockito's subclass mock maker for tests through `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`;
 * JaCoCo report generation;
 * Maven Javadoc, JXR, Checkstyle, and PMD reporting plugins;
 * Apache License 2.0 checks through `license-maven-plugin`.

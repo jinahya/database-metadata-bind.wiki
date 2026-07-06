@@ -27,10 +27,12 @@ Expected pattern:
 
 ```java
 static Comparator<T> comparingInSpecifiedOrder(
-        UnaryOperator<String> operator,
+        Context context,
         Comparator<? super String> comparator
 )
 ```
+
+The source now broadly uses context-aware comparator factories and `ContextUtils.withDatabaseNullOrdering(...)`. Treat this issue as partly historical until `doc/issues.md` is refreshed against the current comparator surface.
 
 ## Moderate
 
@@ -49,7 +51,7 @@ These appear to be cache fields rather than result-set columns. The repository n
 
 ### Missing Jakarta Validation Sections
 
-Some binding classes with nullable fields lack consistent Jakarta Validation section headers or validation methods.
+Some binding classes with nullable fields lack consistent Jakarta Validation section headers or validation methods. The current working tree has added plain predicate methods and tests for `Attribute`, `Column`, `IndexInfo`, and `VersionColumn`; those predicates are intentionally Bean-Validation-free.
 
 Affected files listed in the repository note:
 
@@ -64,3 +66,7 @@ Affected files listed in the repository note:
 ### Historical UDT Parent Annotation Note
 
 The issues document notes a commented-out self-referencing parent relationship for `UDT` and recommends either implementing it properly or removing the stale comment. In the currently checked source, `UDT` is annotated as a child of `Schema` and `Catalog`, and as a parent of `SuperType` and `Attribute`.
+
+## Maintenance Note
+
+This page follows `../database-metadata-bind/doc/issues.md`, whose header date is `2026-02-04`. Some listed items appear partly addressed in the current source tree; reconcile this page after the repository issue analysis document is regenerated.
