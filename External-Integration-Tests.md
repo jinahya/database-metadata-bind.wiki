@@ -21,12 +21,34 @@ when you want to keep previously generated artifacts under `target/`.
 
 External tests are enabled by combining `failsafe` with one external profile.
 
-| Profile | Test sources | Driver |
-| --- | --- | --- |
-| `external-mysql5` | `src/test/java-external-mysql5` | `mysql:mysql-connector-java:8.0.33` |
-| `external-mysql8` | `src/test/java-external-mysql8` | `com.mysql:mysql-connector-j:${version.mysql-connector-j}` |
+| Profile | Test sources | `driver.groupId` default | `driver.artifactId` default | `driver.version` default |
+| --- | --- | --- | --- | --- |
+| `external-mariadb` | `src/test/java-external-mariadb` | `org.mariadb.jdbc` | `mariadb-java-client` | `${version.mariadb-java-client}` |
+| `external-mysql5` | `src/test/java-external-mysql5` | `mysql` | `mysql-connector-java` | `8.0.33` |
+| `external-mysql8` | `src/test/java-external-mysql8` | `com.mysql` | `mysql-connector-j` | `${version.mysql-connector-j}` |
 
 Each profile provides a concrete `ExternalIT` class extending the shared abstract external test.
+
+The driver coordinates are Maven properties and may be overridden when needed:
+
+| Property | Meaning |
+| --- | --- |
+| `driver.groupId` | JDBC driver dependency group id. |
+| `driver.artifactId` | JDBC driver dependency artifact id. |
+| `driver.version` | JDBC driver dependency version. |
+
+For example, run the MySQL 8 profile with a different Connector/J version:
+
+```sh
+./mvnw \
+  -Pfailsafe,external-mysql8 \
+  -Ddriver.version='{driver-version}' \
+  -Dit.test=ExternalIT \
+  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
+  test-compile failsafe:integration-test
+```
 
 ## Required System Properties
 
@@ -43,6 +65,20 @@ Optional:
 | Property | Meaning |
 | --- | --- |
 | `catalog` | Catalog/database name used by catalog-scoped metadata calls where supported. |
+
+## Running Against A MariaDB Server
+
+Use the `external-mariadb` profile and pass JDBC connection properties.
+
+```sh
+./mvnw \
+  -Pfailsafe,external-mariadb \
+  -Dit.test=ExternalIT \
+  -Durl='jdbc:mariadb://{address}:{port}/{database}' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
+  test-compile failsafe:integration-test
+```
 
 ## Running Against A MySQL 8 Server
 
