@@ -52,9 +52,9 @@ Use the `external-mysql8` profile and pass JDBC connection properties.
 ./mvnw \
   -Pfailsafe,external-mysql8 \
   -Dit.test=ExternalIT \
-  -Durl='jdbc:mysql://127.0.0.1:3308/metadata_bind?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' \
-  -Duser='root' \
-  -Dpassword='metadata_bind' \
+  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
   test-compile failsafe:integration-test
 ```
 
@@ -66,8 +66,8 @@ Use the `external-mysql5` profile for the legacy MySQL profile.
 ./mvnw \
   -Pfailsafe,external-mysql5 \
   -Dit.test=ExternalIT \
-  -Durl='jdbc:mysql://127.0.0.1:3306/metadata_bind?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' \
-  -Duser='root' \
-  -Dpassword='metadata_bind' \
+  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
   test-compile failsafe:integration-test
 ```
