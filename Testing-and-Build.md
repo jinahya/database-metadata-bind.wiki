@@ -31,23 +31,13 @@ Integration tests are run through the `failsafe` profile.
 ./mvnw -Pfailsafe verify
 ```
 
-To run the generic external database integration test, pass a JDBC URL, user, and password.
-
-```sh
-./mvnw \
-  -Pfailsafe \
-  -Dit.test=ExternalIT \
-  -Durl='jdbc:...' \
-  -Duser='...' \
-  -Dpassword='...' \
-  clean test-compile failsafe:integration-test
-```
-
-The external tests also accept a `catalog` system property in the test source.
+External database tests are documented separately on [[External Integration Tests]]. They use profile-specific `ExternalIT`
+classes and JDBC driver profiles.
 
 ## Testcontainers Profiles
 
-The project defines separate profiles that add Testcontainers dependencies and test source directories. Use the base `testcontainers` profile together with one database-specific profile.
+The project defines separate profiles that add Testcontainers dependencies and test source directories. Use the base
+`testcontainers` profile together with one database-specific profile.
 
 | Profile | Adds tests from |
 | --- | --- |

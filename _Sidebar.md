@@ -4,6 +4,7 @@
 * [[API Reference]]
 * [[Model Notes]]
 * [[Testing and Build]]
+* [[External Integration Tests]]
 * [[Known Issues]]
 
 ### External

@@ -84,7 +84,8 @@ The API follows `DatabaseMetaData` conventions:
 
 * [[API Reference]]: `Context` methods, convenience sweeps, string-list helpers, and bound result types.
 * [[Model Notes]]: binding behavior, unknown columns, nullness, relationships, comparators, and validation predicates.
-* [[Testing and Build]]: Maven requirements, memory database tests, Testcontainers profiles, and external database tests.
+* [[Testing and Build]]: Maven requirements, memory database tests, and Testcontainers profiles.
+* [[External Integration Tests]]: profile-specific `ExternalIT` runs against externally reachable databases.
 * [[Known Issues]]: current issues summarized from `doc/issues.md`.
 
 ## External Links
