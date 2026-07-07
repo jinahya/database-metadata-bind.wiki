@@ -71,18 +71,3 @@ Use the `external-mysql5` profile for the legacy MySQL profile.
   -Dpassword='metadata_bind' \
   test-compile failsafe:integration-test
 ```
-
-## Catalog-Scoped Runs
-
-Pass `catalog` when you want catalog-scoped metadata calls to use a specific database/catalog.
-
-```sh
-./mvnw \
-  -Pfailsafe,external-mysql8 \
-  -Dit.test=ExternalIT \
-  -Durl='jdbc:mysql://127.0.0.1:3308/metadata_bind?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' \
-  -Duser='root' \
-  -Dpassword='metadata_bind' \
-  -Dcatalog='metadata_bind' \
-  test-compile failsafe:integration-test
-```
