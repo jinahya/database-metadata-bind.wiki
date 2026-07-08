@@ -31,8 +31,8 @@ Integration tests are run through the `failsafe` profile.
 ./mvnw -Pfailsafe verify
 ```
 
-External database tests are documented separately on [[External Integration Tests]]. They use profile-specific `ExternalIT`
-classes and JDBC driver profiles.
+External database tests are documented separately on [[External Integration Tests]]. They use the base `external` profile
+with one database-specific profile that contributes a concrete `ExternalIT` class and JDBC driver.
 
 ## Testcontainers Profiles
 

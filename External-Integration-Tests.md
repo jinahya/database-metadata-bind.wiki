@@ -20,16 +20,19 @@ when you want to keep previously generated artifacts under `target/`.
 
 ## Profiles
 
-External tests are enabled by combining `failsafe` with one external profile.
+External tests are enabled by combining `failsafe`, the base `external` profile, and one database-specific external
+profile.
 
 | Profile | Test sources | `driver.groupId` default | `driver.artifactId` default | `driver.version` default |
 | --- | --- | --- | --- | --- |
+| `external` | `src/test/java-external` | | | |
 | `external-mariadb` | `src/test/java-external-mariadb` | `org.mariadb.jdbc` | `mariadb-java-client` | `${version.mariadb-java-client}` |
-| `external-mysql5` | `src/test/java-external-mysql5` | `mysql` | `mysql-connector-java` | `8.0.33` |
-| `external-mysql8` | `src/test/java-external-mysql8` | `com.mysql` | `mysql-connector-j` | `${version.mysql-connector-j}` |
+| `external-mysql` | `src/test/java-external-mysql` | `com.mysql` | `mysql-connector-j` | `${version.mysql-connector-j}` |
 | `external-oracle` | `src/test/java-external-oracle` | `com.oracle.database.jdbc` | `ojdbc11` | `${version.com.oracle.ojdbc}` |
+| `external-postgresql` | `src/test/java-external-postgresql` | `org.postgresql` | `postgresql` | `${version.postgresql}` |
 
-Each profile provides a concrete `ExternalIT` class extending the shared abstract external test.
+The base `external` profile provides the shared abstract external test. Each database-specific profile provides a
+concrete `ExternalIT` class and JDBC driver dependency.
 
 The driver coordinates are Maven properties and may be overridden when needed:
 
@@ -39,12 +42,27 @@ The driver coordinates are Maven properties and may be overridden when needed:
 | `driver.artifactId` | JDBC driver dependency artifact id. |
 | `driver.version` | JDBC driver dependency version. |
 
-For example, run the MySQL 8 profile with a different Connector/J version:
+For example, run the MySQL profile with a different Connector/J version:
 
 ```sh
 ./mvnw \
-  -Pfailsafe,external-mysql8 \
+  -Pfailsafe,external,external-mysql \
   -Ddriver.version='{driver-version}' \
+  -Dit.test=ExternalIT \
+  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
+  test-compile failsafe:integration-test
+```
+
+For example, run the MySQL profile with the legacy Connector/J coordinates:
+
+```sh
+./mvnw \
+  -Pfailsafe,external,external-mysql \
+  -Ddriver.groupId='mysql' \
+  -Ddriver.artifactId='mysql-connector-java' \
+  -Ddriver.version='8.0.33' \
   -Dit.test=ExternalIT \
   -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
   -Duser='{user}' \
@@ -65,13 +83,41 @@ Oracle JDBC driver coordinates have varied by driver generation and Java baselin
 | `user` | JDBC user. |
 | `password` | JDBC password. |
 
+## Running Against A MariaDB Server
+
+Use the `external-mariadb` profile and pass JDBC connection properties.
+
+```sh
+./mvnw \
+  -Pfailsafe,external,external-mariadb \
+  -Dit.test=ExternalIT \
+  -Durl='jdbc:mariadb://{address}:{port}/{database}' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
+  test-compile failsafe:integration-test
+```
+
+## Running Against A MySQL Server
+
+Use the `external-mysql` profile and pass JDBC connection properties.
+
+```sh
+./mvnw \
+  -Pfailsafe,external,external-mysql \
+  -Dit.test=ExternalIT \
+  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Duser='{user}' \
+  -Dpassword='{password}' \
+  test-compile failsafe:integration-test
+```
+
 ## Running Against An Oracle Server
 
 Use the `external-oracle` profile and pass JDBC connection properties.
 
 ```sh
 ./mvnw \
-  -Pfailsafe,external-oracle \
+  -Pfailsafe,external,external-oracle \
   -Dit.test=ExternalIT \
   -Durl='jdbc:oracle:thin:@//{address}:{port}/{service}' \
   -Duser='{user}' \
@@ -83,7 +129,7 @@ For example, run the Oracle profile with another OJDBC artifact/version:
 
 ```sh
 ./mvnw \
-  -Pfailsafe,external-oracle \
+  -Pfailsafe,external,external-oracle \
   -Ddriver.artifactId='{ojdbc-artifact}' \
   -Ddriver.version='{driver-version}' \
   -Dit.test=ExternalIT \
@@ -93,43 +139,15 @@ For example, run the Oracle profile with another OJDBC artifact/version:
   test-compile failsafe:integration-test
 ```
 
-## Running Against A MariaDB Server
+## Running Against A PostgreSQL Server
 
-Use the `external-mariadb` profile and pass JDBC connection properties.
-
-```sh
-./mvnw \
-  -Pfailsafe,external-mariadb \
-  -Dit.test=ExternalIT \
-  -Durl='jdbc:mariadb://{address}:{port}/{database}' \
-  -Duser='{user}' \
-  -Dpassword='{password}' \
-  test-compile failsafe:integration-test
-```
-
-## Running Against A MySQL 8 Server
-
-Use the `external-mysql8` profile and pass JDBC connection properties.
+Use the `external-postgresql` profile and pass JDBC connection properties.
 
 ```sh
 ./mvnw \
-  -Pfailsafe,external-mysql8 \
+  -Pfailsafe,external,external-postgresql \
   -Dit.test=ExternalIT \
-  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
-  -Duser='{user}' \
-  -Dpassword='{password}' \
-  test-compile failsafe:integration-test
-```
-
-## Running Against A MySQL 5 Server
-
-Use the `external-mysql5` profile for the legacy MySQL profile.
-
-```sh
-./mvnw \
-  -Pfailsafe,external-mysql5 \
-  -Dit.test=ExternalIT \
-  -Durl='jdbc:mysql://{address}:{port}/{database}?...' \
+  -Durl='jdbc:postgresql://{address}:{port}/{database}' \
   -Duser='{user}' \
   -Dpassword='{password}' \
   test-compile failsafe:integration-test
