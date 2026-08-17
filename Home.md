@@ -38,9 +38,11 @@ The library carries one mandatory compile dependency and three optional ones:
 | `jakarta.xml.bind:jakarta.xml.bind-api` | `provided`, `optional` | Marshalling binding types to/from XML |
 | `jakarta.json.bind:jakarta.json.bind-api` | `provided`, `optional` | Serializing binding types to/from JSON |
 
-The three Jakarta APIs are managed by `jakarta.platform:jakarta.jakartaee-bom:11.0.0`. Because they are `provided` and
-`optional`, they are not pulled into your build transitively; add whichever you actually use. Nothing in `Context` or
-the binding of result sets requires them at runtime.
+`jakarta.validation-api` and `jakarta.json.bind-api` are version-managed by
+`jakarta.platform:jakarta.jakartaee-bom:11.0.0`; `jakarta.xml.bind-api` is managed by
+`org.glassfish.jaxb:jaxb-bom:4.0.5`. Because all three are `provided` and `optional`, they are not pulled into your
+build transitively; add whichever you actually use. Nothing in `Context` or the binding of result sets requires them at
+runtime.
 
 ## Installation
 
