@@ -2,90 +2,190 @@
 
 ## MetadataType
 
-All bound result classes implement `MetadataType`, which extends `Serializable`.
+Every bound result class implements `MetadataType`, which extends `Serializable` and declares two members:
+
+```java
+<T> Optional<T> getValue(Class<T> type, String label);   // default method
+Map<String, Object> getUnknownColumns();
+```
+
+`getValue` looks the label up among the `_ColumnLabel`-annotated fields of the instance's runtime class (and its
+superclasses) first, then among the unknown columns. Matching is exact and case-sensitive; use the `COLUMN_LABEL_*`
+constants or upper-case labels.
+
+## Binding Behavior
+
+`Context` binds a row by:
+
+1. reading the result set's column labels and upper-casing them (`Locale.ROOT`);
+2. locating the fields annotated with the internal `_ColumnLabel` annotation for the target type;
+3. assigning result values to those fields by label;
+4. storing every remaining result-set column in the instance's unknown columns.
+
+A field whose label is absent from the result set is logged at `WARNING` and left unset, so a driver that omits a
+specification column does not fail the bind.
+
+Value assignment goes through a fixed coercion ladder. The value is first read with `ResultSet.getObject(label)` and
+assigned directly. If that assignment fails because the driver returned a type not assignable to the field (a `Short`
+for an `Integer` field, say), and the value is not `null`, the column is re-read with the accessor matching the field
+type — `getBoolean`, `getShort`, `getInt`, or `getLong` — and finally with `ResultSet.getObject(label, fieldType)`. If
+every attempt fails, a `RuntimeException` is thrown carrying the label, value, and field. Bound fields are always
+wrapper types, never primitives, so a SQL `NULL` never becomes a silent `0`/`false`.
+
+Reflection metadata (the label-to-field map per class) is computed once per class and cached.
+
+## Unknown Columns
+
+An *unknown column* is a column present in the driver's result set for which the bound type declares no field — a
+vendor extension beyond what the JDBC specification defines for that method.
 
 ```java
 Map<String, Object> unknownColumns = value.getUnknownColumns();
 ```
 
-`getUnknownColumns()` records result-set columns returned by a JDBC driver that do not have a mapped field in the model class. This is useful because drivers sometimes expose vendor-specific metadata columns or differ across versions.
+The returned map is an unmodifiable view, never `null`, keyed by upper-cased label. Values are exactly what
+`ResultSet.getObject(String)` returned, so their runtime types are constrained only by the driver.
 
-## Binding Behavior
+Two consequences are worth planning around.
 
-`Context` binds rows by:
+**Unknown columns are excluded from the serialized form**, and from the XML and JSON bindings. `getObject` may return
+values that are not `Serializable` at all — `Array`, `Blob`, `Clob`, `Ref`, `RowId`, `SQLXML`, and `Struct` are each
+declared without it — and Java serialization aborts the whole object graph on the first such value rather than skipping
+it. Retaining them would make serializing a metadata type succeed or fail depending on which driver produced it. Read
+what you need out of the map before serializing; a deserialized instance has an empty unknown-columns map.
 
-* reading the result-set column labels;
-* finding fields annotated with the internal `_ColumnLabel` annotation;
-* assigning result values by label;
-* storing unmapped result-set columns in `MetadataType.getUnknownColumns()`.
+**Locator values are only usable while the result set is open.** If a driver returns a `Blob`, `Clob`, `Array`, or
+`SQLXML`, the object is a locator, not a value. The `forEach...` methods invoke your consumer with the result set open
+and the cursor still on that row, so a locator can be read there:
 
-Mapped fields are exposed through typed getters such as `Table.getTableName()`, `Column.getDataType()`, and `PrimaryKey.getKeySeq()`.
+```java
+context.forEachTable(null, null, "%", null, table -> {
+    var value = table.getUnknownColumns().get("SOME_VENDOR_COLUMN");
+    if (value instanceof Clob clob) {
+        // readable here, and only here
+    }
+});
+```
 
-Column labels are matched in upper case. Binding first tries `ResultSet.getObject(label)` and direct field assignment. If the JDBC driver returns a value whose runtime type does not directly match the field type, the binder falls back to type-specific JDBC reads for `Boolean`, `Short`, `Integer`, and `Long`, then to `ResultSet.getObject(label, fieldType)`.
+The `get...` methods return only after the result set has been closed, so any such locator is already dead by the time
+the list reaches you. Scalar values — strings, numbers, booleans — are unaffected and behave identically in both
+families.
+
+## Column Label Constants
+
+Each bound type publishes the JDBC column labels it binds as `public static final String COLUMN_LABEL_*` constants, and
+publishes documented column values as `COLUMN_VALUE_*` constants where the specification enumerates them.
+
+```java
+Table.COLUMN_LABEL_TABLE_NAME               // "TABLE_NAME"
+Table.COLUMN_VALUE_REF_GENERATION_SYSTEM    // "SYSTEM"
+IndexInfo.COLUMN_LABEL_TYPE                 // "TYPE"
+ImportedKey.COLUMN_LABEL_DEFERRABILITY      // "DEFERRABILITY", inherited from PortedKey
+```
+
+Types with the largest constant sets are `Column` (24 labels, 12 values), `Attribute` (21), `ProcedureColumn`
+(20 labels, 6 values), `TypeInfo` (18 labels, 7 values), and `FunctionColumn` (17). `ImportedKey` and `ExportedKey`
+inherit their 14 labels and deferrability values from the package-private `PortedKey` superclass.
 
 ## Nullness
 
-The package is annotated with JSpecify `@NullMarked`, and nullable JDBC values are explicitly marked in source with `@Nullable`.
+The package is annotated with JSpecify `@NullMarked`, and nullable values are explicitly marked `@Nullable` in source.
+JSpecify is the library's only mandatory compile dependency.
 
 Practical implications:
 
 * catalog and schema values may be `null`;
-* optional remarks, default values, generated-column flags, and driver-dependent metadata may be `null`;
-* JDBC integer and boolean values are exposed as wrapper types where a database or driver may report SQL `NULL`.
+* remarks, default values, generated-column flags, and driver-dependent metadata may be `null`;
+* JDBC integer and boolean values are exposed as wrapper types wherever a database or driver may report SQL `NULL`;
 * ported-key catalog, schema, and key-name accessors are nullable.
 
-## Validation Predicates
+Two documentation-only annotation families record *why* a field is nullable or unused: `@_NullableBySpecification`
+marks fields the JDBC specification itself declares nullable, and `@_NotUsedBySpecification` /
+`@_ReservedBySpecification` mark result columns the specification declares unused or reserved. They are internal
+markers, not part of the public API.
 
-The current source tree contains plain protected predicate methods for several JDBC specification constraints. These are not Jakarta Bean Validation annotations and do not add a Bean Validation runtime dependency; tests call the predicates directly.
+## Validation Constraints
 
-Current examples include:
+Binding types carry Jakarta Validation constraints — `@NotBlank`, `@Positive`, and `@AssertTrue` on `protected`
+predicate methods — expressing constraints the JDBC specification states about result values. The API is `provided` and
+`optional`, so the constraints are inert unless you put a Bean Validation provider on the classpath; the library never
+validates on its own.
 
-| Type | Predicate coverage |
+```java
+try (var factory = Validation.buildDefaultValidatorFactory()) {
+    Set<ConstraintViolation<Column>> violations = factory.getValidator().validate(column);
+}
+```
+
+Cross-field constraints are expressed as `@AssertTrue` predicate methods:
+
+| Type | Constraint |
 | --- | --- |
-| `Attribute` | REF scope fields and DISTINCT/REF source data type constraints |
-| `Column` | nullable-value enumeration, REF scope fields, and DISTINCT/REF source data type constraints |
-| `IndexInfo` | `tableIndexStatistic` rows requiring null index metadata, zero ordinal position, and non-unique false/null |
-| `VersionColumn` | pseudo-column value enumeration |
+| `Attribute` | `SCOPE_CATALOG`, `SCOPE_SCHEMA`, and `SCOPE_TABLE` are `null` unless `DATA_TYPE` is `REF` |
+| `Column` | the same three REF-scope rules |
+| `IndexInfo` | when `TYPE` is `tableIndexStatistic`, `NON_UNIQUE` is false and `INDEX_QUALIFIER`, `INDEX_NAME`, `COLUMN_NAME`, and `ASC_OR_DESC` are `null` while `ORDINAL_POSITION` is zero |
+| `VersionColumn` | `PSEUDO_COLUMN` is one of the documented values |
+
+Field-level constraints are sparser: `@NotBlank` on required name columns (`Table.tableName`/`tableType`,
+`Column.tableName`/`columnName`/`typeName`, `IndexInfo.tableName`, and the primary- and foreign-key table/column names
+on `PortedKey`, inherited by `ImportedKey` and `ExportedKey`), plus `@Positive` on `Column.ordinalPosition`.
+
+Several predicate methods exist in source but are **not** annotated, so no provider runs them —
+`Column.isNullableValid()`, `Column.isIsAutoincrementValid()`, `Column.isIsGeneratedcolumnValid()`, and the
+`SOURCE_DATA_TYPE` predicates on `Column` and `Attribute`. That gap is tracked as P-004 in [[Known Issues]]; treat
+those value enumerations as documentation rather than enforced constraints for now.
+
+The project's own test suite validates every bound instance it fetches during its metadata walkthrough, which is how
+several driver deviations were found.
 
 ## Relationships
 
-The source contains internal relationship annotations that document how metadata records relate to each other.
+Internal `@_ParentOf` / `@_ChildOf` annotations document how metadata records relate. They are documentation markers;
+nothing reads them at runtime and no navigation methods are generated from them.
 
 | Parent | Children |
 | --- | --- |
-| `Catalog` | `Table`, `Schema`, `Procedure`, `Function`, `UDT` |
+| `Catalog` | `Schema`, `Table`, `Procedure`, `Function`, `UDT` |
 | `Schema` | `Table`, `Procedure`, `Function`, `UDT` |
-| `Table` | `VersionColumn`, `PseudoColumn`, `TablePrivilege`, `PrimaryKey`, `IndexInfo`, `ImportedKey`, `ExportedKey`, `CrossReference`, `SuperTable`, `Column`, `ColumnPrivilege`, `BestRowIdentifier` |
+| `Table` | `Column`, `ColumnPrivilege`, `TablePrivilege`, `PrimaryKey`, `ImportedKey`, `ExportedKey`, `CrossReference`, `IndexInfo`, `BestRowIdentifier`, `VersionColumn`, `PseudoColumn`, `SuperTable` |
 | `Procedure` | `ProcedureColumn` |
 | `Function` | `FunctionColumn` |
 | `UDT` | `SuperType`, `Attribute` |
 
-Some result types are explicitly marked as having no required parent context, including `Catalog`, `Schema`, `Table`, `Procedure`, `Function`, `UDT`, `TableType`, `TypeInfo`, and `ClientInfoProperty`.
+`@_ChildOfNone` additionally marks the types that can be fetched without any parent context: `Catalog`, `Schema`,
+`Table`, `Procedure`, `Function`, `UDT`, `TableType`, `TypeInfo`, and `ClientInfoProperty`.
 
 ## Ordering
 
-Most JDBC metadata methods define an expected order for their result sets. `Context` preserves the order returned by the JDBC driver. Some model classes also contain comparator helpers for ordering records in the specification's expected order when driver behavior needs to be checked or normalized.
+`Context` preserves the order the driver returns; it never re-sorts a result set.
 
-The current source tree uses package-private `comparingInSpecifiedOrder(...)` factories on ordered model classes. Comparator helpers that compare nullable values use `ContextUtils.withDatabaseNullOrdering(Context, Comparator, SortDirection)` so `null` ordering follows the wrapped `DatabaseMetaData` instance. String comparison policy is supplied by the caller through a `Comparator<? super String>`; the library does not impose a collation or case-folding policy.
+Types whose `DatabaseMetaData` method documents a result order also carry a `comparingInJdbcOrder(...)` factory that
+reproduces that documented order. **These factories are package-private** — they exist so the test suite can check
+whether a driver honors the specified order, and are not callable from application code.
 
-These comparators model the JDBC-specified comparison keys, not object identity. Distinct rows can compare equal when the specification does not order by every bound column, so they are appropriate for list sorting and test assertions, not as uniqueness comparators for `TreeSet` or `TreeMap`.
+Their design is still worth knowing, because it explains what the tests assert:
 
-Known driver ordering and duplicate issues are tracked from the repository README:
+* String-keyed types take `(Context, Comparator<? super String>)`; numeric-only types (`BestRowIdentifier`, `TypeInfo`)
+  take `(Context)` alone. Both throw `SQLException`.
+* `null` ordering follows the wrapped `DatabaseMetaData`: `nullsAreSortedAtStart`/`nullsAreSortedAtEnd` describe
+  absolute positions and are applied regardless of direction, while `nullsAreSortedLow`/`nullsAreSortedHigh` describe
+  the value domain and depend on the sort direction.
+* Non-`null` string collation is entirely the caller's — the library imposes no case-folding or collation policy. There
+  are deliberately no no-argument factories for string-keyed types, because `naturalOrder()` is not database collation.
+* The order is *partial*: distinct rows can compare equal, since the JDBC-specified order does not key on every bound
+  column. Suitable for sorting a `List`, not as a `TreeSet`/`TreeMap` key.
+* `ImportedKey` and `ExportedKey` delegate to `PortedKey.comparingPk` / `comparingFk` respectively.
+* No comparators exist for `SuperTable`, `SuperType`, or `VersionColumn` — the specification documents no order for
+  those methods.
 
-* MariaDB: table ordering, function ordering, and client-info property ordering issues are linked.
-* MySQL: duplicate table rows from `DatabaseMetaData#getTables` are linked.
-* PostgreSQL: duplicate function-column rows are linked.
-* SQL Server: procedure ordering issue is linked.
+## Equality
 
-## Context Utilities
-
-`ContextUtils` is public for null-ordering comparator support and otherwise contains package-level binding helpers. Its public pieces are:
-
-| API | Purpose |
-| --- | --- |
-| `ContextUtils.SortDirection` | Describes ascending or descending order for null-ordering decisions. |
-| `ContextUtils.withDatabaseNullOrdering(context, comparator, direction)` | Wraps a comparator with `nullsFirst` or `nullsLast` according to `DatabaseMetaData.nullsAreSortedAtStart`, `nullsAreSortedAtEnd`, `nullsAreSortedLow`, and `nullsAreSortedHigh`. |
+Bound types override `toString()` (listing their column-label fields) but deliberately do **not** override `equals()`
+or `hashCode()`. Two rows with identical column values are distinct objects. Identity semantics are not added without
+an explicit design decision, since JDBC metadata rows have no reliable natural key across drivers.
 
 ## Scope Of The Library
 
-The library does not create schemas, introspect SQL text, or normalize database products into a single metadata dialect. It keeps JDBC metadata visible as typed Java records while preserving JDBC driver behavior.
+The library does not create schemas, introspect SQL text, or normalize database products into a single metadata
+dialect. It keeps JDBC metadata visible as typed Java objects while preserving JDBC driver behavior — including
+behavior that deviates from the specification.

@@ -3,6 +3,7 @@
 * [[Home]]
 * [[API Reference]]
 * [[Model Notes]]
+* [[XML and JSON Binding]]
 * [[Testing and Build]]
 * [[External Integration Tests]]
 * [[Known Issues]]

@@ -6,13 +6,33 @@
 ./mvnw clean test
 ```
 
-Main sources compile for Java 17. Tests are configured for Java 25, and the Maven Enforcer configuration requires JDK 25 or newer for the build. Maven must be 3.6.3 or newer.
+Main sources compile with `--release 17`; test sources compile with `--release 25`. The Maven Enforcer configuration
+requires a JDK of `25` or newer and Maven `3.6.3` or newer, so the build JDK must be 25+ even though the produced
+artifact targets 17.
+
+The project inherits from `io.github.jinahya:jinahya-parent:1.0.9` and uses the Maven wrapper (`./mvnw`); no separately
+installed Maven is required.
 
 ## Unit Tests
 
-Surefire excludes `*IT.java` by default. The regular test suite includes model tests and in-memory database tests.
+```sh
+./mvnw test
+```
 
-In-memory database coverage in the checked-out source includes:
+Surefire excludes `**/*IT.java`, so only `*Test` classes run. `trimStackTrace` is off, so failures print full traces.
+
+The test suite covers three layers:
+
+* **Per-type model tests** — `TableTest`, `ColumnTest`, `PrimaryKeyTest`, and one per bound type, plus shared
+  `MetadataTypeAssert` / `AbstractMetadataTypeAssert` assertions and `EqualsVerifier`-based checks.
+* **Binding and coverage tests** — `Context_Binding_Test`, `Context_MetadataCoverage_Test`,
+  `Context_DirectMetadataMapping_Test`, `Context_DerivedAllMethods_Test`, `Context_DerivedOfMethods_Test`,
+  `Context_ComparingInJdbcOrder_Test`, `ContextUtilsTest`, and `ReflectionTest`.
+* **Format tests** — `__JakartaXmlBinding_Test`, `__JakartaJsonBinding_Test`, and the Jakarta Validation helpers.
+
+## In-Memory Database Tests
+
+Four embedded databases run in the ordinary test phase — no Docker required.
 
 | Database | Test class | JDBC URL |
 | --- | --- | --- |
@@ -21,64 +41,111 @@ In-memory database coverage in the checked-out source includes:
 | HSQLDB | `Memory_Hsql_Test` | `jdbc:hsqldb:mem:test` |
 | SQLite | `Memory_Sqlite_Test` | `jdbc:sqlite::memory:` |
 
-There are also focused H2-based integration-style tests in the regular test source tree, including `Context_ComparingInSpecifiedOrder_Test` and `Context_DirectMetadataMapping_IT`. Files ending in `*IT.java` are excluded by Surefire unless the Failsafe profile is used.
+Each extends `Memory_$_Test`, which runs `ContextMetadataWalkthrough` against the connection. The walkthrough is the
+project's central integration harness — see below — and writes every fetched collection to `target/` as XML and JSON.
+
+## The Metadata Walkthrough
+
+`ContextMetadataWalkthrough` is shared by the memory tests, the Testcontainers tests, and the external tests. Against
+one connection it:
+
+* calls every bound `Context` method, both the `get...` and the matching `forEach...` form, and asserts the two agree;
+* drills down per row — for each `Table` it fetches best row identifiers (every documented scope × nullable
+  combination), column privileges, columns, imported/exported keys, index info (every unique × approximate
+  combination), primary keys, pseudo columns, table privileges, and version columns; for each `Function`, `Procedure`,
+  and `UDT` it fetches the corresponding child rows; and it exercises `getCrossReference` across the first two tables;
+* runs every match-all sweep (`getAll...`) and every string-list helper;
+* validates each bound instance with a Jakarta Validation provider and reports the violations found;
+* checks that driver-returned rows match the JDBC-documented order via the internal `comparingInJdbcOrder(...)`
+  factories.
+
+Failures of individual metadata methods are counted and logged rather than aborting the run, so a driver that does not
+implement a method still yields results for the rest. The run returns an `attempted` / `succeeded` / `failed` tally.
 
 ## Integration Tests
 
-Integration tests are run through the `failsafe` profile.
+Integration tests run through the `failsafe` profile, which binds `maven-failsafe-plugin` to `integration-test` and
+`verify`.
 
 ```sh
 ./mvnw -Pfailsafe verify
 ```
 
-External database tests are documented separately on [[External Integration Tests]]. They use the base `external` profile
-with one database-specific profile that contributes a concrete `ExternalIT` class and JDBC driver.
-
 ## Testcontainers Profiles
 
-The project defines separate profiles that add Testcontainers dependencies and test source directories. Use the base
-`testcontainers` profile together with one database-specific profile.
+Docker-backed tests live in separate source trees enabled by profiles. Use the base `testcontainers` profile plus one
+database-specific profile.
 
-| Profile | Adds tests from |
-| --- | --- |
-| `testcontainers` | `src/test/java-testcontainers` |
-| `testcontainers-db2` | `src/test/java-testcontainers-db2` |
-| `testcontainers-mariadb` | `src/test/java-testcontainers-mariadb` |
-| `testcontainers-mssqlserver` | `src/test/java-testcontainers-mssqlserver` |
-| `testcontainers-mysql` | `src/test/java-testcontainers-mysql` |
-| `testcontainers-oracle-free` | `src/test/java-testcontainers-oracle-free` |
-| `testcontainers-oracle-xe` | `src/test/java-testcontainers-oracle-xe` |
-| `testcontainers-postgresql` | `src/test/java-testcontainers-postgresql` |
-
-Example:
+| Profile | Test source directory | Test class |
+| --- | --- | --- |
+| `testcontainers` | `src/test/java-testcontainers` | `TestContainers_$_IT` (abstract base) |
+| `testcontainers-db2` | `src/test/java-testcontainers-db2` | `TestContainers_Db2_IT` |
+| `testcontainers-mariadb` | `src/test/java-testcontainers-mariadb` | `TestContainers_MariaDB_IT` |
+| `testcontainers-mssqlserver` | `src/test/java-testcontainers-mssqlserver` | `TestContainers_SQLServer_IT` |
+| `testcontainers-mysql` | `src/test/java-testcontainers-mysql` | `TestContainers_MySQL_IT` |
+| `testcontainers-oracle-free` | `src/test/java-testcontainers-oracle-free` | `TestContainers_OracleFree_IT` |
+| `testcontainers-oracle-xe` | `src/test/java-testcontainers-oracle-xe` | `TestContainers_OracleXE_IT` |
+| `testcontainers-postgresql` | `src/test/java-testcontainers-postgresql` | `TestContainers_PostgreSQL_IT` |
 
 ```sh
 ./mvnw -Pfailsafe,testcontainers,testcontainers-postgresql verify
 ```
 
-## Container Images In Source
+The base profile imports `org.testcontainers:testcontainers-bom:2.0.5`; each database profile adds the matching
+Testcontainers module and JDBC driver.
+
+`TestContainers_$_IT` runs `docker images` in `@BeforeAll` and *skips* (rather than fails) the class when Docker is not
+available, so these profiles degrade gracefully on a machine without a daemon.
+
+### Container Images
 
 | Database | Image |
 | --- | --- |
-| DB2 | `ibmcom/db2:latest` |
+| DB2 | `icr.io/db2_community/db2:latest` |
 | MariaDB | `mariadb:latest` |
-| MySQL | `mysql:8` |
-| Oracle Free | `gvenzl/oracle-free:slim-faststart` |
+| MySQL | `mysql:lts` |
+| Oracle Free | `container-registry.oracle.com/database/free:latest-lite` |
 | Oracle XE | `gvenzl/oracle-xe:latest-faststart` |
 | PostgreSQL | `postgres:latest` |
-| SQL Server | `mcr.microsoft.com/mssql/server:2022-latest` |
+| SQL Server | `mcr.microsoft.com/mssql/server:2025-latest` |
 
-Docker must be available for Testcontainers profiles.
+## Helper Scripts
+
+`src/test/sh` holds POSIX shell wrappers so each profile can be run without remembering the argument list.
+
+| Script | Runs |
+| --- | --- |
+| `_testcontainers.sh` | every Testcontainers profile in turn |
+| `_testcontainers-<db>.sh` | one profile: `./mvnw -Pfailsafe,testcontainers,testcontainers-<db> clean verify` |
+| `_external.sh` | every external-database script in turn |
+| `_external-<db>.sh` | starts a Docker container, waits for readiness, then runs `ExternalIT` against it |
+
+```sh
+./src/test/sh/_testcontainers-postgresql.sh
+./src/test/sh/_testcontainers.sh          # all databases, with a PASS/FAIL summary
+```
+
+The aggregate scripts deliberately do **not** use `set -e` across the loop, so one unavailable engine does not hide the
+others' results. Each profile's full output is tee'd to `target/testcontainers-<profile>.log` (or
+`target/external-<db>.log`), and a pass/fail summary is printed at the end; the script exits non-zero if any profile
+failed.
+
+The external scripts are covered in more detail on [[External Integration Tests]].
 
 ## Quality And Reports
 
-The Maven build configures:
+The build configures:
 
-* Java 17 main compilation and Java 25 test compilation;
+* Java 17 main compilation and Java 25 test compilation, with `-Xlint` enabled;
+* Error Prone, NullAway, and Lombok on the annotation processor path;
 * Maven Enforcer checks for dependency convergence, JDK 25+, and Maven 3.6.3+;
-* Error Prone and NullAway as compiler annotation processors;
+* an `Automatic-Module-Name` manifest entry of `com.github.jinahya.database.metadata.bind` (there is no
+  `module-info.java` yet);
 * JSpecify annotations for nullness;
-* Mockito's subclass mock maker for tests through `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`;
-* JaCoCo report generation;
-* Maven Javadoc, JXR, Checkstyle, and PMD reporting plugins;
-* Apache License 2.0 checks through `license-maven-plugin`.
+* Mockito's subclass mock maker, through `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`;
+* Apache License 2.0 header checks via `license-maven-plugin`;
+* JaCoCo coverage reporting;
+* Javadoc, JXR, Checkstyle, and PMD reporting plugins.
+
+CI runs on GitHub Actions (`.github/workflows/maven.yml`) for pushes and pull requests against `develop`, on Temurin
+JDK 25, executing `./mvnw -B verify` plus a SonarCloud analysis and a dependency-graph submission.

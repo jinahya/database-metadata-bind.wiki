@@ -1,71 +1,107 @@
 # API Reference
 
+## Public Surface
+
+The package exports a small public surface. Everything else — `ContextUtils`, `ContextConstants`, `PortedKey`,
+`AbstractMetadataType`, the `_ColumnLabel` / `_ChildOf` / `_ParentOf` marker annotations, and every
+`comparingInJdbcOrder(...)` factory — is package-private and not part of the supported API.
+
+| Public type | Role |
+| --- | --- |
+| `Context` | The facade over `java.sql.DatabaseMetaData`. |
+| `MetadataType` | The interface every bound record implements. |
+| `Attribute`, `BestRowIdentifier`, `Catalog`, `ClientInfoProperty`, `Column`, `ColumnPrivilege`, `CrossReference`, `ExportedKey`, `Function`, `FunctionColumn`, `ImportedKey`, `IndexInfo`, `PrimaryKey`, `Procedure`, `ProcedureColumn`, `PseudoColumn`, `Schema`, `SuperTable`, `SuperType`, `Table`, `TablePrivilege`, `TableType`, `TypeInfo`, `UDT`, `VersionColumn` | The 25 bound record types. |
+| `MetadataTypeWrapper` | XML wrapper for a list of bound records. See [[XML and JSON Binding]]. |
+| `JakartaXmlBindingConstants` | Holds `NAMESPACE_URI`. |
+| `JakartaJsonBindingUtils` | Holds the JSON-B property visibility strategy. |
+
 ## Entry Point
 
-`Context` is the public facade over `java.sql.DatabaseMetaData`.
-
 ```java
-Context context = Context.newInstance(connection);
-Context context = new Context(connection.getMetaData());
+Context context = Context.from(connection);              // calls connection.getMetaData()
+Context context = Context.of(connection.getMetaData());  // when you already hold the metadata
 ```
 
-Every metadata result-set method has a public `get...` method that returns a `List<T>` of bound records. Most result-set methods also have a public `forEach...` method that accepts each bound record into a `Consumer<? super T>`.
+| Factory | Signature |
+| --- | --- |
+| `Context.of` | `static Context of(DatabaseMetaData metadata)` |
+| `Context.from` | `static Context from(Connection connection) throws SQLException` |
 
-## Bound DatabaseMetaData Methods
+`Context(DatabaseMetaData)` is `protected`; subclasses can reach the wrapped instance through the
+`protected final DatabaseMetaData metadata` field. `Context` does not close the connection or the metadata — it only
+closes the `ResultSet` it opens for each call.
+
+Every metadata method declares `throws SQLException` and propagates whatever the driver throws, including
+`SQLFeatureNotSupportedException` for methods a driver does not implement.
+
+## Bound `DatabaseMetaData` Methods
+
+All 26 `ResultSet`-returning methods of `DatabaseMetaData` are bound. Each has a `get...` form returning a `List` and a
+`forEach...` form taking a `Consumer`.
 
 | List method | Consumer method | Delegates to `DatabaseMetaData` | Returns |
 | --- | --- | --- | --- |
-| `getAttributes(catalog, schemaPattern, typeNamePattern, attributeNamePattern)` | `forEachAttribute(...)` | `getAttributes` | `List<Attribute>` |
-| `getBestRowIdentifier(catalog, schema, table, scope, nullable)` | `forEachBestRowIdentifier(...)` | `getBestRowIdentifier` | `List<BestRowIdentifier>` |
-| `getCatalogs()` | `forEachCatalog(...)` | `getCatalogs` | `List<Catalog>` |
-| `getClientInfoProperties()` | `forEachClientInfoProperty(...)` | `getClientInfoProperties` | `List<ClientInfoProperty>` |
-| `getColumnPrivileges(catalog, schema, table, columnNamePattern)` | `forEachColumnPrivilege(...)` | `getColumnPrivileges` | `List<ColumnPrivilege>` |
-| `getColumns(catalog, schemaPattern, tableNamePattern, columnNamePattern)` | `forEachColumn(...)` | `getColumns` | `List<Column>` |
-| `getCrossReference(parentCatalog, parentSchema, parentTable, foreignCatalog, foreignSchema, foreignTable)` | `forEachCrossReference(...)` | `getCrossReference` | `List<CrossReference>` |
-| `getExportedKeys(catalog, schema, table)` | `forEachExportedKey(...)` | `getExportedKeys` | `List<ExportedKey>` |
-| `getFunctions(catalog, schemaPattern, functionNamePattern)` | `forEachFunction(...)` | `getFunctions` | `List<Function>` |
-| `getFunctionColumns(catalog, schemaPattern, functionNamePattern, columnNamePattern)` | `forEachFunctionColumn(...)` | `getFunctionColumns` | `List<FunctionColumn>` |
-| `getImportedKeys(catalog, schema, table)` | `forEachImportedKey(...)` | `getImportedKeys` | `List<ImportedKey>` |
-| `getIndexInfo(catalog, schema, table, unique, approximate)` | `forEachIndexInfo(...)` | `getIndexInfo` | `List<IndexInfo>` |
-| `getPrimaryKeys(catalog, schema, table)` | `forEachPrimaryKey(...)` | `getPrimaryKeys` | `List<PrimaryKey>` |
-| `getProcedureColumns(catalog, schemaPattern, procedureNamePattern, columnNamePattern)` | `forEachProcedureColumn(...)` | `getProcedureColumns` | `List<ProcedureColumn>` |
-| `getProcedures(catalog, schemaPattern, procedureNamePattern)` | `forEachProcedure(...)` | `getProcedures` | `List<Procedure>` |
-| `getPseudoColumns(catalog, schemaPattern, tableNamePattern, columnNamePattern)` | `forEachPseudoColumn(...)` | `getPseudoColumns` | `List<PseudoColumn>` |
-| `getSchemas()` | `forEachSchema(...)` | `getSchemas` | `List<Schema>` |
-| `getSchemas(catalog, schemaPattern)` | `forEachSchema(catalog, schemaPattern, ...)` | `getSchemas` | `List<Schema>` |
-| `getSuperTables(catalog, schemaPattern, tableNamePattern)` | `forEachSuperTable(...)` | `getSuperTables` | `List<SuperTable>` |
-| `getSuperTypes(catalog, schemaPattern, typeNamePattern)` | `forEachSuperType(...)` | `getSuperTypes` | `List<SuperType>` |
-| `getTablePrivileges(catalog, schemaPattern, tableNamePattern)` | `forEachTablePrivilege(...)` | `getTablePrivileges` | `List<TablePrivilege>` |
-| `getTableTypes()` | `forEachTableType(...)` | `getTableTypes` | `List<TableType>` |
-| `getTables(catalog, schemaPattern, tableNamePattern, types)` | `forEachTable(...)` | `getTables` | `List<Table>` |
-| `getTypeInfo()` | `forEachTypeInfo(...)` | `getTypeInfo` | `List<TypeInfo>` |
-| `getUDTs(catalog, schemaPattern, typeNamePattern, types)` | `forEachUDT(...)` | `getUDTs` | `List<UDT>` |
-| `getVersionColumns(catalog, schema, table)` | `forEachVersionColumn(...)` | `getVersionColumns` | `List<VersionColumn>` |
+| `getAttributes(catalog, schemaPattern, typeNamePattern, attributeNamePattern)` | `forEachAttribute(..., Consumer)` | `getAttributes` | `List<Attribute>` |
+| `getBestRowIdentifier(catalog, schema, table, int scope, boolean nullable)` | `forEachBestRowIdentifier(..., Consumer)` | `getBestRowIdentifier` | `List<BestRowIdentifier>` |
+| `getCatalogs()` | `forEachCatalog(Consumer)` | `getCatalogs` | `List<Catalog>` |
+| `getClientInfoProperties()` | `forEachClientInfoProperty(Consumer)` | `getClientInfoProperties` | `List<ClientInfoProperty>` |
+| `getColumnPrivileges(catalog, schema, table, columnNamePattern)` | `forEachColumnPrivilege(..., Consumer)` | `getColumnPrivileges` | `List<ColumnPrivilege>` |
+| `getColumns(catalog, schemaPattern, tableNamePattern, columnNamePattern)` | `forEachColumn(..., Consumer)` | `getColumns` | `List<Column>` |
+| `getCrossReference(parentCatalog, parentSchema, parentTable, foreignCatalog, foreignSchema, foreignTable)` | `forEachCrossReference(..., Consumer)` | `getCrossReference` | `List<CrossReference>` |
+| `getExportedKeys(catalog, schema, table)` | `forEachExportedKey(..., Consumer)` | `getExportedKeys` | `List<ExportedKey>` |
+| `getFunctionColumns(catalog, schemaPattern, functionNamePattern, columnNamePattern)` | `forEachFunctionColumn(..., Consumer)` | `getFunctionColumns` | `List<FunctionColumn>` |
+| `getFunctions(catalog, schemaPattern, functionNamePattern)` | `forEachFunction(..., Consumer)` | `getFunctions` | `List<Function>` |
+| `getImportedKeys(catalog, schema, table)` | `forEachImportedKey(..., Consumer)` | `getImportedKeys` | `List<ImportedKey>` |
+| `getIndexInfo(catalog, schema, table, boolean unique, boolean approximate)` | `forEachIndexInfo(..., Consumer)` | `getIndexInfo` | `List<IndexInfo>` |
+| `getPrimaryKeys(catalog, schema, table)` | `forEachPrimaryKey(..., Consumer)` | `getPrimaryKeys` | `List<PrimaryKey>` |
+| `getProcedureColumns(catalog, schemaPattern, procedureNamePattern, columnNamePattern)` | `forEachProcedureColumn(..., Consumer)` | `getProcedureColumns` | `List<ProcedureColumn>` |
+| `getProcedures(catalog, schemaPattern, procedureNamePattern)` | `forEachProcedure(..., Consumer)` | `getProcedures` | `List<Procedure>` |
+| `getPseudoColumns(catalog, schemaPattern, tableNamePattern, columnNamePattern)` | `forEachPseudoColumn(..., Consumer)` | `getPseudoColumns` | `List<PseudoColumn>` |
+| `getSchemas()` | `forEachSchema(Consumer)` | `getSchemas()` | `List<Schema>` |
+| `getSchemas(catalog, schemaPattern)` | `forEachSchema(catalog, schemaPattern, Consumer)` | `getSchemas(String, String)` | `List<Schema>` |
+| `getSuperTables(catalog, schemaPattern, tableNamePattern)` | `forEachSuperTable(..., Consumer)` | `getSuperTables` | `List<SuperTable>` |
+| `getSuperTypes(catalog, schemaPattern, typeNamePattern)` | `forEachSuperType(..., Consumer)` | `getSuperTypes` | `List<SuperType>` |
+| `getTablePrivileges(catalog, schemaPattern, tableNamePattern)` | `forEachTablePrivilege(..., Consumer)` | `getTablePrivileges` | `List<TablePrivilege>` |
+| `getTableTypes()` | `forEachTableType(Consumer)` | `getTableTypes` | `List<TableType>` |
+| `getTables(catalog, schemaPattern, tableNamePattern, String[] types)` | `forEachTable(..., Consumer)` | `getTables` | `List<Table>` |
+| `getTypeInfo()` | `forEachTypeInfo(Consumer)` | `getTypeInfo` | `List<TypeInfo>` |
+| `getUDTs(catalog, schemaPattern, typeNamePattern, int[] types)` | `forEachUDT(..., Consumer)` | `getUDTs` | `List<UDT>` |
+| `getVersionColumns(catalog, schema, table)` | `forEachVersionColumn(..., Consumer)` | `getVersionColumns` | `List<VersionColumn>` |
+
+Nullability of the arguments mirrors the JDBC specification. `catalog`, `schemaPattern`/`schema` (except on
+`getSuperTables` and `getSuperTypes`, where the specification does not permit `null`), `types`, and the
+`getCrossReference` catalog/schema arguments are `@Nullable`; name and pattern arguments are not.
 
 ## Match-All Convenience Methods
 
-Some methods provide a match-all sweep over the database. These methods use `null` and `%` arguments according to the corresponding JDBC metadata method and may be expensive on large databases.
+These sweep the whole database using non-narrowing arguments. They are ordinary calls into the corresponding
+`DatabaseMetaData` method with `null` and `%` — nothing is cached or paginated — so they may be expensive, and the
+result depends on how the driver interprets pattern parameters.
 
-| Method | Returns |
-| --- | --- |
-| `getAllAttributes()` | `List<Attribute>` |
-| `getAllColumns()` | `List<Column>` |
-| `getAllFunctions()` | `List<Function>` |
-| `getAllFunctionColumns()` | `List<FunctionColumn>` |
-| `getAllProcedureColumns()` | `List<ProcedureColumn>` |
-| `getAllProcedures()` | `List<Procedure>` |
-| `getAllPseudoColumns()` | `List<PseudoColumn>` |
-| `getAllSuperTables()` | `List<SuperTable>` |
-| `getAllSuperTypes()` | `List<SuperType>` |
-| `getAllTablePrivileges()` | `List<TablePrivilege>` |
-| `getAllTables()` | `List<Table>` |
-| `getAllUDTs()` | `List<UDT>` |
+| List method | Consumer method | Underlying call |
+| --- | --- | --- |
+| `getAllAttributes()` | `forEachAttribute(Consumer)` | `getAttributes(null, null, "%", "%")` |
+| `getAllColumns()` | `forEachColumn(Consumer)` | `getColumns(null, null, "%", "%")` |
+| `getAllFunctionColumns()` | `forEachFunctionColumn(Consumer)` | `getFunctionColumns(null, null, "%", "%")` |
+| `getAllFunctions()` | `forEachFunction(Consumer)` | `getFunctions(null, null, "%")` |
+| `getAllProcedureColumns()` | `forEachProcedureColumn(Consumer)` | `getProcedureColumns(null, null, "%", "%")` |
+| `getAllProcedures()` | `forEachProcedure(Consumer)` | `getProcedures(null, null, "%")` |
+| `getAllPseudoColumns()` | `forEachPseudoColumn(Consumer)` | `getPseudoColumns(null, null, "%", "%")` |
+| `getAllSuperTables()` | `forEachSuperTable(Consumer)` | `getSuperTables(null, "%", "%")` |
+| `getAllSuperTypes()` | `forEachSuperType(Consumer)` | `getSuperTypes(null, "%", "%")` |
+| `getAllTablePrivileges()` | `forEachTablePrivilege(Consumer)` | `getTablePrivileges(null, null, "%")` |
+| `getAllTables()` | `forEachTable(Consumer)` | `getTables(null, null, "%", null)` |
+| `getAllUDTs()` | `forEachUDT(Consumer)` | `getUDTs(null, null, "%", null)` |
 
-The matching consumer variants are named `forEachAttribute(Consumer)`, `forEachColumn(Consumer)`, `forEachFunction(Consumer)`, `forEachFunctionColumn(Consumer)`, `forEachProcedureColumn(Consumer)`, `forEachProcedure(Consumer)`, `forEachPseudoColumn(Consumer)`, `forEachSuperTable(Consumer)`, `forEachSuperType(Consumer)`, `forEachTablePrivilege(Consumer)`, `forEachTable(Consumer)`, and `forEachUDT(Consumer)`.
+Note the asymmetry in naming: the list forms are `getAll...`, while the consumer forms reuse the singular
+`forEach...` name with a single `Consumer` argument.
+
+Because `getSuperTables` and `getSuperTypes` do not accept a `null` schema pattern, `getAllSuperTables()` and
+`getAllSuperTypes()` pass `"%"`. Rows whose schema the driver reports as `null` may therefore be excluded.
 
 ## String List Helpers
 
-These methods split comma-separated metadata strings into `List<String>` values.
+These call the corresponding `DatabaseMetaData` method and split the comma-separated result.
 
 | `Context` method | Delegates to `DatabaseMetaData` |
 | --- | --- |
@@ -75,42 +111,50 @@ These methods split comma-separated metadata strings into `List<String>` values.
 | `getSystemFunctions()` | `getSystemFunctions` |
 | `getTimeDateFunctions()` | `getTimeDateFunctions` |
 
-The split helper strips whitespace, drops blank elements, returns an unmodifiable list, and returns an empty list when a driver returns `null` or a blank string.
+The split strips whitespace from each element, drops blank elements, and returns an unmodifiable list. A `null` or
+blank string from the driver — which some drivers return despite the specification — yields an empty list, never
+`null`.
 
-## Core Result Types
+## Bound Result Types
 
-| Type | Represents |
-| --- | --- |
-| `Catalog` | Rows from `getCatalogs()` |
-| `Schema` | Rows from `getSchemas()` |
-| `Table` | Rows from `getTables(...)` |
-| `Column` | Rows from `getColumns(...)` |
-| `PrimaryKey` | Rows from `getPrimaryKeys(...)` |
-| `ImportedKey` | Rows from `getImportedKeys(...)` |
-| `ExportedKey` | Rows from `getExportedKeys(...)` |
-| `CrossReference` | Rows from `getCrossReference(...)` |
-| `IndexInfo` | Rows from `getIndexInfo(...)` |
-| `TablePrivilege` | Rows from `getTablePrivileges(...)` |
-| `ColumnPrivilege` | Rows from `getColumnPrivileges(...)` |
-| `Procedure` | Rows from `getProcedures(...)` |
-| `ProcedureColumn` | Rows from `getProcedureColumns(...)` |
-| `Function` | Rows from `getFunctions(...)` |
-| `FunctionColumn` | Rows from `getFunctionColumns(...)` |
-| `TypeInfo` | Rows from `getTypeInfo()` |
-| `UDT` | Rows from `getUDTs(...)` |
-| `Attribute` | Rows from `getAttributes(...)` |
-| `SuperType` | Rows from `getSuperTypes(...)` |
-| `SuperTable` | Rows from `getSuperTables(...)` |
-| `BestRowIdentifier` | Rows from `getBestRowIdentifier(...)` |
-| `VersionColumn` | Rows from `getVersionColumns(...)` |
-| `PseudoColumn` | Rows from `getPseudoColumns(...)` |
-| `ClientInfoProperty` | Rows from `getClientInfoProperties()` |
-| `TableType` | Rows from `getTableTypes()` |
+| Type | Represents | XML root element |
+| --- | --- | --- |
+| `Attribute` | rows from `getAttributes(...)` | `attribute` |
+| `BestRowIdentifier` | rows from `getBestRowIdentifier(...)` | `bestRowIdentifier` |
+| `Catalog` | rows from `getCatalogs()` | `catalog` |
+| `ClientInfoProperty` | rows from `getClientInfoProperties()` | `clientInfoProperty` |
+| `Column` | rows from `getColumns(...)` | `column` |
+| `ColumnPrivilege` | rows from `getColumnPrivileges(...)` | `columnPrivilege` |
+| `CrossReference` | rows from `getCrossReference(...)` | `crossReference` |
+| `ExportedKey` | rows from `getExportedKeys(...)` | `exportedKey` |
+| `Function` | rows from `getFunctions(...)` | `function` |
+| `FunctionColumn` | rows from `getFunctionColumns(...)` | `functionColumn` |
+| `ImportedKey` | rows from `getImportedKeys(...)` | `importedKey` |
+| `IndexInfo` | rows from `getIndexInfo(...)` | `indexInfo` |
+| `PrimaryKey` | rows from `getPrimaryKeys(...)` | `primaryKey` |
+| `Procedure` | rows from `getProcedures(...)` | `procedure` |
+| `ProcedureColumn` | rows from `getProcedureColumns(...)` | `procedureColumn` |
+| `PseudoColumn` | rows from `getPseudoColumns(...)` | `pseudoColumn` |
+| `Schema` | rows from `getSchemas(...)` | `schema` |
+| `SuperTable` | rows from `getSuperTables(...)` | `superTable` |
+| `SuperType` | rows from `getSuperTypes(...)` | `superType` |
+| `Table` | rows from `getTables(...)` | `table` |
+| `TablePrivilege` | rows from `getTablePrivileges(...)` | `tablePrivilege` |
+| `TableType` | rows from `getTableTypes()` | `tableType` |
+| `TypeInfo` | rows from `getTypeInfo()` | `typeInfo` |
+| `UDT` | rows from `getUDTs(...)` | `udt` |
+| `VersionColumn` | rows from `getVersionColumns(...)` | `versionColumn` |
+
+`ImportedKey` and `ExportedKey` share their column bindings through a package-private `PortedKey` superclass, so their
+public `COLUMN_LABEL_*` constants (`PKTABLE_CAT`, `FKCOLUMN_NAME`, `DEFERRABILITY`, and so on) are inherited from it.
+
+All bound types are read-only from the outside: getters are `public`, setters are package-private, and constructors are
+`protected`. Instances are produced by `Context` (or by a Jakarta XML/JSON Binding provider), not built by callers.
 
 ## Example: Table Detail Walk
 
 ```java
-var context = Context.newInstance(connection);
+var context = Context.from(connection);
 
 for (var table : context.getTables(null, null, "%", null)) {
     var catalog = table.getTableCat();
@@ -127,7 +171,7 @@ for (var table : context.getTables(null, null, "%", null)) {
 ## Example: Consumer-Based Walk
 
 ```java
-var context = Context.newInstance(connection);
+var context = Context.from(connection);
 
 context.forEachTable(null, null, "%", null, table -> {
     try {
@@ -145,3 +189,20 @@ context.forEachTable(null, null, "%", null, table -> {
     }
 });
 ```
+
+## Example: Reading A Column By Label
+
+`MetadataType.getValue(Class, String)` resolves a column label against the mapped fields first, then against the
+unknown columns, so it works uniformly for specification columns and vendor extensions.
+
+```java
+var table = context.getTables(null, null, "MY_TABLE", null).get(0);
+
+Optional<String> name    = table.getValue(String.class, Table.COLUMN_LABEL_TABLE_NAME);
+Optional<String> vendor  = table.getValue(String.class, "SOME_VENDOR_COLUMN");
+```
+
+The optional is empty when no field or unknown column carries that label, or when the bound value is `null`.
+A `ClassCastException` is thrown when the value is not assignable to the requested type. Label matching is exact and
+case-sensitive; the binder stores both mapped and unknown labels upper-cased, so pass upper-case labels. The
+`COLUMN_LABEL_*` constants on each type already have the right form.
