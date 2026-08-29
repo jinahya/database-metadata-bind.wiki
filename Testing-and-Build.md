@@ -24,19 +24,21 @@ Surefire excludes `**/*IT.java`, so only `*Test` classes run. `trimStackTrace` i
 The test suite covers three layers:
 
 * **Per-type model tests** — `TableTest`, `ColumnTest`, `PrimaryKeyTest`, and one per bound type, plus shared
-  `MetadataTypeAssert` / `AbstractMetadataTypeAssert` assertions and `EqualsVerifier`-based checks.
+  `MetadataTypeAssert` / `AbstractMetadataTypeAssert` assertions. Each inherits a serialization test asserting that
+  labeled fields survive a round trip while unknown columns are dropped.
 * **Binding and coverage tests** — `Context_Binding_Test`, `Context_MetadataCoverage_Test`,
   `Context_DirectMetadataMapping_Test`, `Context_DerivedAllMethods_Test`, `Context_DerivedOfMethods_Test`,
   `Context_ComparingInJdbcOrder_Test`, `ContextUtilsTest`, and `ReflectionTest`.
 * **Format tests** — `__JakartaXmlBinding_Test`, `__JakartaJsonBinding_Test`, and the Jakarta Validation helpers.
+* **API-surface tests** — `Context_NavigationApiSurface_Test` pins which navigation methods are public, and
+  `Context_BindingPlan_Test` asserts the binder reads result-set metadata once per result set rather than per row.
 
 ## In-Memory Database Tests
 
-Four embedded databases run in the ordinary test phase — no Docker required.
+Three embedded databases run in the ordinary test phase — no Docker required.
 
 | Database | Test class | JDBC URL |
 | --- | --- | --- |
-| DuckDB | `Memory_Duckdb_Test` | `jdbc:duckdb:` |
 | H2 | `Memory_H2_Test` | `jdbc:h2:mem:test` |
 | HSQLDB | `Memory_Hsql_Test` | `jdbc:hsqldb:mem:test` |
 | SQLite | `Memory_Sqlite_Test` | `jdbc:sqlite::memory:` |
