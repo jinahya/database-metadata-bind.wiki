@@ -11,9 +11,9 @@ provider for whichever you use:
 | XML | `jakarta.xml.bind:jakarta.xml.bind-api` | `org.glassfish.jaxb:jaxb-runtime` |
 | JSON | `jakarta.json.bind:jakarta.json.bind-api` | `org.eclipse:yasson` |
 
-Both bindings are **field-based**, which matters because binding types have private fields, package-private setters,
-and `protected` constructors. The package configures the access mode itself, so a default provider instance works
-without extra setup on your side.
+Both bindings are **field-based**, and the package configures that itself, so a default provider instance works with
+no extra setup on your side. It matters because binding types have private fields and package-private setters: a
+provider restricted to public members could read them but could not write them back.
 
 Unknown columns are excluded from both bindings, exactly as they are excluded from the Java serialized form. See
 [[Model Notes]] for why.
@@ -87,10 +87,26 @@ try (var jsonb = JsonbBuilder.create()) {
 }
 ```
 
-A default `JsonbBuilder.create()` instance both serializes and deserializes binding types correctly because the
-package declares
-`@JsonbVisibility(JakartaJsonBindingUtils.FieldAccessVisibilityStrategy.class)`. That strategy makes all fields visible
-and all methods invisible, so JSON-B binds directly to fields instead of going through the non-public accessors.
+A default `JsonbBuilder.create()` instance handles binding types correctly because the package declares
+`@JsonbVisibility(JakartaJsonBindingUtils.FieldAccessVisibilityStrategy.class)`. That strategy makes all fields
+visible and all methods invisible, so JSON-B binds directly to fields.
+
+It is worth being precise about what that buys, because the arrangement invites a wrong guess. The strategy is
+required for **deserialization only**, and only because the setters are not `public`:
+
+| Direction | Without the strategy | Why |
+| --- | --- | --- |
+| `toJson` | works | JSON-B reads through the `public` getters |
+| `fromJson` | returns an instance with every property `null` | no visible setter to write through |
+
+So serialization needs no help at all. Neither does instantiation: `PropertyVisibilityStrategy` governs fields and
+methods only, and a provider reaches the `protected` no-argument constructor on its own.
+
+The causation runs one way and is easy to read backwards. The accessor shape — public getters, non-public setters,
+chosen so bound rows stay read-only from outside the package — is what *obliges* this configuration, not the reverse.
+
+Note also that the failure mode is silent: were the annotation removed, nothing would fail to compile and
+serialization would still work; you would simply get well-formed objects with nothing in them.
 
 `JakartaJsonBindingUtils.FieldAccessVisibilityStrategy` is `public` only so a JSON-B provider can instantiate it
 reflectively from the package annotation. Application code does not need to reference it.
