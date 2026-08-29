@@ -151,22 +151,63 @@ public `COLUMN_LABEL_*` constants (`PKTABLE_CAT`, `FKCOLUMN_NAME`, `DEFERRABILIT
 All bound types are read-only from the outside: getters are `public`, setters are package-private, and constructors are
 `protected`. Instances are produced by `Context` (or by a Jakarta XML/JSON Binding provider), not built by callers.
 
+The reason is the library's one guarantee: a bound instance is a faithful record of a row a driver reported, and it is
+meaningful precisely because nothing has edited it. A public setter would let application code produce something
+indistinguishable from driver output. This shape is also what obliges the JSON binding to be configured — see
+[[XML and JSON Binding]].
+
+## Navigating From A Bound Row
+
+Given a bound `Table`, these retrieve what belongs to it, without your having to unpack its catalog and schema:
+
+| Returns a list | Streams to a consumer |
+| --- | --- |
+| `getColumnsOf(Table, String)` | `forEachColumnOf(Table, String, Consumer)` |
+| `getPrimaryKeysOf(Table)` | `forEachPrimaryKeyOf(Table, Consumer)` |
+| `getImportedKeysOf(Table foreignTable)` | `forEachImportedKeyOf(Table, Consumer)` |
+| `getExportedKeysOf(Table primaryTable)` | `forEachExportedKeyOf(Table, Consumer)` |
+| `getCrossReferenceOf(Table parentTable, Table foreignTable)` | `forEachCrossReferenceOf(Table, Table, Consumer)` |
+| `getIndexInfoOf(Table, boolean unique, boolean approximate)` | `forEachIndexInfoOf(Table, boolean, boolean, Consumer)` |
+| `getTablePrivilegesOf(Table)` | `forEachTablePrivilegeOf(Table, Consumer)` |
+| `getColumnPrivilegesOf(Table, String)` | `forEachColumnPrivilegeOf(Table, String, Consumer)` |
+| `getPseudoColumnsOf(Table, String)` | `forEachPseudoColumnOf(Table, String, Consumer)` |
+| `getVersionColumnsOf(Table)` | `forEachVersionColumnOf(Table, Consumer)` |
+| `getBestRowIdentifierOf(Table, int scope, boolean nullable)` | `forEachBestRowIdentifierOf(Table, int, boolean, Consumer)` |
+| `getSuperTablesOf(Table subtable)` | `forEachSuperTableOf(Table, Consumer)` |
+
+**Prefer these to unpacking the row yourself.** They are not sugar. A bound row's `TABLE_CAT` may be `null`, and in
+`getColumns(catalog, ...)` a `null` catalog means *do not narrow by catalog* while `""` means *those without a
+catalog*. Navigating from a specific row, `""` is correct and `null` is wrong — and the wrong one returns **extra rows
+rather than an error**, silently folding in same-named tables from other catalogs. These methods apply that
+normalization; passing the fields by hand does not.
+
+Where a parameter's role is not obvious from the method name, it is named for the role: `getImportedKeysOf` takes the
+`foreignTable` (the side holding the foreign key), `getExportedKeysOf` takes the `primaryTable` (the side referenced),
+and `getSuperTablesOf` takes the `subtable` (whose supertables are returned).
+
+Two costs to know. Each call is a separate round trip, so `for (t : tables) getColumnsOf(t, "%")` is an N+1 pattern —
+when you want everything, one `getAllColumns()` sweep plus in-memory grouping is usually better. And the `get*` form
+returns after its result set closes, while the `forEach*` form invokes your consumer with it still open; that
+distinction only matters for unknown-column values, and is covered in [[Model Notes]].
+
+Equivalent methods scoped to `Catalog`, `Schema`, `UDT`, `Procedure` and `Function` exist but are currently
+package-private, pending a decision on how driver disagreement over catalog and schema support should be handled.
+
 ## Example: Table Detail Walk
 
 ```java
 var context = Context.from(connection);
 
 for (var table : context.getTables(null, null, "%", null)) {
-    var catalog = table.getTableCat();
-    var schema = table.getTableSchem();
-    var name = table.getTableName();
-
-    var columns = context.getColumns(catalog, schema, name, "%");
-    var primaryKeys = context.getPrimaryKeys(catalog, schema, name);
-    var importedKeys = context.getImportedKeys(catalog, schema, name);
-    var indexes = context.getIndexInfo(catalog, schema, name, false, false);
+    var columns = context.getColumnsOf(table, "%");
+    var primaryKeys = context.getPrimaryKeysOf(table);
+    var importedKeys = context.getImportedKeysOf(table);
+    var indexes = context.getIndexInfoOf(table, false, false);
 }
 ```
+
+The navigation methods take the bound `table` directly, so its catalog and schema never have to be unpacked and
+re-passed — which is where the `null`-versus-`""` mistake described above would otherwise creep in.
 
 ## Example: Consumer-Based Walk
 

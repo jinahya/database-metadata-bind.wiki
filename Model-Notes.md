@@ -141,7 +141,9 @@ several driver deviations were found.
 ## Relationships
 
 Internal `@_ParentOf` / `@_ChildOf` annotations document how metadata records relate. They are documentation markers;
-nothing reads them at runtime and no navigation methods are generated from them.
+nothing reads them at runtime and no navigation methods are generated from them. The `Table`-scoped navigation methods
+that do exist are written by hand and are public — see [[API Reference]]; the table below is the modelled hierarchy,
+not a description of them.
 
 | Parent | Children |
 | --- | --- |
