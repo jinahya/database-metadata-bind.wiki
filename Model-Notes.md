@@ -22,8 +22,10 @@ constants or upper-case labels.
 3. assigning result values to those fields by label;
 4. storing every remaining result-set column in the instance's unknown columns.
 
-A field whose label is absent from the result set is logged at `WARNING` and left unset, so a driver that omits a
-specification column does not fail the bind.
+A field whose label is absent from the result set is left unset, so a driver that omits a specification column does not
+fail the bind. This is not logged by default; set the system property
+`com.github.jinahya.database.metadata.bind.logUnmappedFields=true` to log each such field at `WARNING` (it is read once,
+when `Context` is loaded).
 
 Value assignment goes through a fixed coercion ladder. The value is first read with `ResultSet.getObject(label)` and
 assigned directly. If that assignment fails because the driver returned a type not assignable to the field (a `Short`
@@ -107,9 +109,12 @@ markers, not part of the public API.
 ## Validation Constraints
 
 Binding types carry Jakarta Validation constraints — `@NotBlank`, `@Positive`, and `@AssertTrue` on `protected`
-predicate methods — expressing constraints the JDBC specification states about result values. The API is `provided` and
-`optional`, so the constraints are inert unless you put a Bean Validation provider on the classpath; the library never
-validates on its own.
+predicate methods — expressing constraints the JDBC specification states about result values. Like the XML and JSON
+annotations, they describe the types; the library never validates on its own, so a constraint never rejects a row
+during binding. The API is `provided` and `optional`, so the constraints are inert unless you put a Bean Validation
+provider on the classpath and validate. A violation then tells you where a driver deviates from the specification.
+
+A constraint is applied only where the specification states the rule unambiguously.
 
 ```java
 try (var factory = Validation.buildDefaultValidatorFactory()) {
@@ -132,11 +137,14 @@ on `PortedKey`, inherited by `ImportedKey` and `ExportedKey`), plus `@Positive` 
 
 Several predicate methods exist in source but are **not** annotated, so no provider runs them —
 `Column.isNullableValid()`, `Column.isIsAutoincrementValid()`, `Column.isIsGeneratedcolumnValid()`, and the
-`SOURCE_DATA_TYPE` predicates on `Column` and `Attribute`. That gap is tracked as P-004 in [[Known Issues]]; treat
-those value enumerations as documentation rather than enforced constraints for now.
+`SOURCE_DATA_TYPE` predicates on `Column` and `Attribute`. They are `protected` extension points: a subclass may
+override one and annotate it if your application wants that rule enforced. The `SOURCE_DATA_TYPE` rule in particular
+stays unannotated because it is ambiguous — the result set cannot tell a user-generated `REF` from a system-generated
+one.
 
 The project's own test suite validates every bound instance it fetches during its metadata walkthrough, which is how
-several driver deviations were found.
+several driver deviations were found. Violations are logged as warnings, not failures, since not every driver follows
+the specification.
 
 ## Relationships
 
