@@ -32,7 +32,9 @@ The prefix is derived from `getDatabaseProductName`, `getDatabaseProductVersion`
 server and driver, artifacts from different runs coexist and are directly diffable.
 
 Avoid Maven's `clean` phase when you want to keep artifacts from previous runs — which is why the commands below use
-`test-compile failsafe:integration-test` rather than `verify`.
+`test-compile failsafe:integration-test failsafe:verify` rather than `clean verify`. The trailing `failsafe:verify` is
+required: `failsafe:integration-test` only records test failures, and it is `failsafe:verify` that makes Maven exit
+non-zero on them.
 
 ## Profiles
 
@@ -110,7 +112,7 @@ exits non-zero if any run failed.
   -Durl='jdbc:mariadb://{address}:{port}/{database}' \
   -Duser='{user}' \
   -Dpassword='{password}' \
-  test-compile failsafe:integration-test
+  test-compile failsafe:integration-test failsafe:verify
 ```
 
 ### MySQL
@@ -122,7 +124,7 @@ exits non-zero if any run failed.
   -Durl='jdbc:mysql://{address}:{port}/{database}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' \
   -Duser='{user}' \
   -Dpassword='{password}' \
-  test-compile failsafe:integration-test
+  test-compile failsafe:integration-test failsafe:verify
 ```
 
 With a different Connector/J version:
@@ -154,7 +156,7 @@ With the legacy Connector/J coordinates:
   -Durl='jdbc:oracle:thin:@//{address}:{port}/{service}' \
   -Duser='{user}' \
   -Dpassword='{password}' \
-  test-compile failsafe:integration-test
+  test-compile failsafe:integration-test failsafe:verify
 ```
 
 Oracle JDBC coordinates vary by driver generation and Java baseline. Override `driver.artifactId` and `driver.version`
@@ -180,7 +182,7 @@ purpose.
   -Durl='jdbc:postgresql://{address}:{port}/{database}' \
   -Duser='{user}' \
   -Dpassword='{password}' \
-  test-compile failsafe:integration-test
+  test-compile failsafe:integration-test failsafe:verify
 ```
 
 ## Databases Without An External Profile

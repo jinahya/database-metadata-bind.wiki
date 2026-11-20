@@ -53,16 +53,24 @@ one connection it:
 
 * calls every bound `Context` method, both the `get...` and the matching `forEach...` form, and asserts the two agree;
 * drills down per row — for each `Table` it fetches best row identifiers (every documented scope × nullable
-  combination), column privileges, columns, imported/exported keys, index info (every unique × approximate
-  combination), primary keys, pseudo columns, table privileges, and version columns; for each `Function`, `Procedure`,
+  combination), column privileges, columns, imported/exported keys, index info (both `unique` values, with
+  `approximate = true`), primary keys, pseudo columns, table privileges, and version columns; for each `Function`, `Procedure`,
   and `UDT` it fetches the corresponding child rows; and it exercises `getCrossReference` across the first two tables;
 * runs every match-all sweep (`getAll...`) and every string-list helper;
-* validates each bound instance with a Jakarta Validation provider and reports the violations found;
+* validates each bound instance with a Jakarta Validation provider and logs the violations found as warnings, since not
+  every driver follows the specification;
 * checks that driver-returned rows match the JDBC-documented order via the internal `comparingInJdbcOrder(...)`
   factories.
 
-Failures of individual metadata methods are counted and logged rather than aborting the run, so a driver that does not
-implement a method still yields results for the rest. The run returns an `attempted` / `succeeded` / `failed` tally.
+A `SQLException` from a metadata method — typically `SQLFeatureNotSupportedException` — is a driver limitation: it is
+counted and logged as a warning rather than aborting the run, so a driver that does not implement a method still yields
+results for the rest. Any other failure (an `AssertionError` or `RuntimeException` from binding or verification, or a
+failure to write the artifacts) is a defect in the library or the harness: those are collected and thrown together at
+the end of the run. The run returns an `attempted` / `succeeded` / `failed` tally.
+
+Exact index statistics (`approximate = false`) are exercised only on the test suite's own fixture tables, not on every
+discovered table: on Oracle each such call runs `DBMS_STATS` server-side, and sweeping a whole catalog that way
+exhausts the session's cursors (`ORA-01000`).
 
 ## Integration Tests
 
@@ -128,8 +136,8 @@ available, so these profiles degrade gracefully on a machine without a daemon.
 ```
 
 The aggregate scripts deliberately do **not** use `set -e` across the loop, so one unavailable engine does not hide the
-others' results. Each profile's full output is tee'd to `target/testcontainers-<profile>.log` (or
-`target/external-<db>.log`), and a pass/fail summary is printed at the end; the script exits non-zero if any profile
+others' results. Each profile's full output is tee'd to `tmp/testcontainers-<db>.log` — outside `target/`, which each
+profile's `clean verify` deletes — (or `target/external-<db>.log`, since the external scripts do not clean), and a pass/fail summary is printed at the end; the script exits non-zero if any profile
 failed.
 
 The external scripts are covered in more detail on [[External Integration Tests]].
