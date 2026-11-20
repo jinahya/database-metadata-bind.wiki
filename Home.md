@@ -67,18 +67,9 @@ try (var connection = dataSource.getConnection()) {
     var tables = context.getTables(null, null, "%", null);
 
     for (var table : tables) {
-        var columns = context.getColumns(
-                table.getTableCat(),
-                table.getTableSchem(),
-                table.getTableName(),
-                "%"
-        );
+        var columns = context.getColumnsOf(table, "%");
 
-        var primaryKeys = context.getPrimaryKeys(
-                table.getTableCat(),
-                table.getTableSchem(),
-                table.getTableName()
-        );
+        var primaryKeys = context.getPrimaryKeysOf(table);
     }
 }
 ```

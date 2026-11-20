@@ -181,6 +181,12 @@ catalog*. Navigating from a specific row, `""` is correct and `null` is wrong â€
 rather than an error**, silently folding in same-named tables from other catalogs. These methods apply that
 normalization; passing the fields by hand does not.
 
+They also escape. A row's schema and object names are literal, but several of the arguments they feed are *patterns*
+(`schemaPattern`, `tableNamePattern`, ...), where `_` and `%` are wildcards â€” so passing `A_B` by hand also matches
+`AXB`. These methods escape those values with the driver's `getSearchStringEscape()`. A driver that supplies no escape
+gets the values unescaped and may return extra rows. Patterns you pass yourself, such as `columnNamePattern`, are
+passed through verbatim.
+
 Where a parameter's role is not obvious from the method name, it is named for the role: `getImportedKeysOf` takes the
 `foreignTable` (the side holding the foreign key), `getExportedKeysOf` takes the `primaryTable` (the side referenced),
 and `getSuperTablesOf` takes the `subtable` (whose supertables are returned).
