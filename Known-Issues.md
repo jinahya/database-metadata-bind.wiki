@@ -33,8 +33,10 @@ a `null` foreign table, so it is not a `null`-versus-empty-string question on th
 was observed on MySQL, MariaDB and Oracle Free but has not been diagnosed there; PostgreSQL, H2 and HSQLDB return the
 row normally. On SQLite the equivalent rows remain reachable through `getImportedKeys` / `getExportedKeys`.
 
-The Oracle case is a driver-side cursor leak, not one in this library — every `ResultSet`-returning call in `Context`
-is inside try-with-resources. It surfaces only under an exhaustive sweep and is unstable to reproduce.
+The Oracle case is not a cursor leak in this library — every `ResultSet`-returning call in `Context` is inside
+try-with-resources. The cursors are consumed server-side by the statistics gathering that exact index statistics
+trigger, so it surfaces only when `approximate = false` is requested for many tables in one session. Request
+`approximate = true` when sweeping.
 
 Practical consequences:
 
@@ -64,15 +66,6 @@ An annotation inventory confirmed `_ColumnLabel` is the only annotation main cod
 annotations are documentation. The open decision is whether to add `role()`/`when()` attributes or to formally document
 them as lossy and informational.
 
-### P-008 · JAXB `@XmlSchema` lacks prefix binding and qualification
-
-`package-info.java` sets only `namespace` on `@XmlSchema`: there is no `xmlns = @XmlNs(prefix = "dmb", ...)`, so JAXB
-emits generated prefixes (`ns1`, `ns2`, …), and there is no `elementFormDefault`, so it defaults to `UNQUALIFIED`
-despite the documentation calling the binding namespace-qualified.
-
-**Impact:** the XML this library produces today is namespaced at the root but not element-qualified. Do not depend on a
-specific prefix.
-
 
 ### P-032 · Validity of non-scalar unknown-column values differs by API family
 
@@ -88,14 +81,11 @@ This is documented behavior today (see [[Model Notes]]); the open item is to sta
 
 | Id | Item |
 | --- | --- |
-| P-013 | Inconsistent utility constructor visibility |
-| P-017 | Unconsumed `COLUMN_VALUES_*` constants |
 | P-022 | `CrossReference` re-declares all 14 key columns instead of extending `PortedKey`, so the two copies can drift (the `@NotBlank` divergence this once cited has since been reconciled) |
 | P-023 | Inert base marker annotations (`_Nullable` / `_Reserved` / `_NotUsed`) |
 | P-024 | `@_ChildOfNone` is misleadingly named |
 
-Of these, **P-017** and **P-023** are invisible to users; **P-013**, **P-022** and **P-024** are internal
-consistency items. None changes behaviour you can observe through the public API.
+Of these, **P-023** is invisible to users; **P-022** and **P-024** are internal consistency items. None changes behaviour you can observe through the public API.
 
 ## Also In The Repository
 
