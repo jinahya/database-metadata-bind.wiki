@@ -20,8 +20,13 @@ Unknown columns are excluded from both bindings, exactly as they are excluded fr
 
 ## Jakarta XML Binding
 
-XML output is namespace-qualified. The namespace is published as
-`JakartaXmlBindingConstants.NAMESPACE_URI` = `https://github.com/jinahya/database-metadata-bind`.
+XML output is namespace-qualified: every element — each record's root element and each of its field elements — is in
+the namespace published as `JakartaXmlBindingConstants.NAMESPACE_URI` = `https://github.com/jinahya/database-metadata-bind`,
+bound to the prefix `dmb`.
+
+This changed after 4.5.2, whose output qualified only the root elements, left field elements unqualified, and used a
+provider-generated prefix (`ns2`). Documents written by 4.5.2 or earlier do not bind field values when read with a
+later version.
 
 Each bound type carries its own `@XmlRootElement` name — `table`, `column`, `primaryKey`, and so on; see the table in
 [[API Reference]].
@@ -51,10 +56,10 @@ marshaller.marshal(wrapper, path.toFile());
 ```
 
 ```xml
-<metadataTypes>
-  <schema>...</schema>
-  <schema>...</schema>
-</metadataTypes>
+<dmb:metadataTypes xmlns:dmb="https://github.com/jinahya/database-metadata-bind">
+  <dmb:schema><dmb:tableSchem>PUBLIC</dmb:tableSchem>...</dmb:schema>
+  <dmb:schema>...</dmb:schema>
+</dmb:metadataTypes>
 ```
 
 `MetadataTypeWrapper` exposes a public no-argument constructor, a modifiable `getElements()` list (created lazily, so
@@ -75,6 +80,10 @@ if (object instanceof MetadataTypeWrapper<?> wrapper) {
 
 The type variable `T` is erased at runtime, so the unmarshalled wrapper is raw — cast the elements to the type you
 wrote.
+
+A child element the `JAXBContext` does not know — for example a record type written by a newer version of the library —
+is dropped while unmarshalling, with a `WARNING`, so `getElements()` holds only `MetadataType` instances and the
+records that are known still load.
 
 ## Jakarta JSON Binding
 
