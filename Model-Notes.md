@@ -27,12 +27,16 @@ fail the bind. This is not logged by default; set the system property
 `com.github.jinahya.database.metadata.bind.logUnmappedFields=true` to log each such field at `WARNING` (it is read once,
 when `Context` is loaded).
 
-Value assignment goes through a fixed coercion ladder. The value is first read with `ResultSet.getObject(label)` and
-assigned directly. If that assignment fails because the driver returned a type not assignable to the field (a `Short`
-for an `Integer` field, say), and the value is not `null`, the column is re-read with the accessor matching the field
-type — `getBoolean`, `getShort`, `getInt`, or `getLong` — and finally with `ResultSet.getObject(label, fieldType)`. If
-every attempt fails, a `RuntimeException` is thrown carrying the label, value, and field. Bound fields are always
-wrapper types, never primitives, so a SQL `NULL` never becomes a silent `0`/`false`.
+Each row's columns are read once each, left to right in result-set order — the access pattern `java.sql.ResultSet`
+documents as portable. Some drivers require it: Oracle streams `LONG` columns (`COLUMN_DEF` in `getColumns`) and closes
+the stream once a later column is read.
+
+A value is read with `ResultSet.getObject(label)` and assigned directly. If the driver returned a type not assignable
+to the field (a `BigDecimal` for an `Integer` field, say), the value already read is converted exactly: a number or
+numeric string to `Short`, `Integer`, or `Long` with no truncation or overflow, and `0`/`1` (as
+`ResultSet.getBoolean` documents) or `true`/`false` to `Boolean`. Only a value none of these covers is read again, with
+`ResultSet.getObject(label, fieldType)`; if that fails too, a `RuntimeException` is thrown carrying the label, value,
+and field. Bound fields are always wrapper types, never primitives, so a SQL `NULL` never becomes a silent `0`/`false`.
 
 Reflection metadata (the label-to-field map per class) is computed once per class and cached.
 

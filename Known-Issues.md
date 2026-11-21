@@ -21,7 +21,7 @@ walkthrough in the test suite is what surfaced most of them.
 | MySQL | [#113970 — `getTables` produces duplicate rows](https://bugs.mysql.com/bug.php?id=113970) |
 | PostgreSQL | [pgjdbc#3127 — `getFunctionColumns` result has duplicates](https://github.com/pgjdbc/pgjdbc/issues/3127) |
 | SQL Server | [mssql-jdbc#2321 — `getProcedures` not ordered as specified](https://github.com/microsoft/mssql-jdbc/issues/2321) |
-
+| Oracle | `getFunctions`, `getFunctionColumns`, `getProcedures` and `getProcedureColumns` are ordered by schema and name, ignoring the package Oracle reports as the catalog |
 | SQLite | `getCrossReference` returns no rows for a foreign key the same driver reports through `getImportedKeys` and `getExportedKeys` |
 | Oracle | `getIndexInfo(..., approximate = false)` runs `DBMS_STATS.GATHER_TABLE_STATS` server-side and can exhaust the session's cursors (`ORA-01000`) over a large sweep |
 
@@ -51,7 +51,7 @@ Practical consequences:
 
 ### P-005 · `getLabels` merges duplicate and case-variant labels
 
-Labels are collected into a `HashSet`, so a driver returning duplicate column labels, or labels differing only in case,
+Labels are collected into a set, so a driver returning duplicate column labels, or labels differing only in case,
 collapses them into one and the set no longer matches the column count. Resolving this changes `bind` logic, so it is
 being folded into the P-029 rework.
 
