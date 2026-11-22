@@ -6,11 +6,11 @@
 ./mvnw clean test
 ```
 
-Main sources compile with `--release 17`; test sources compile with `--release 25`. The Maven Enforcer configuration
-requires a JDK of `25` or newer and Maven `3.6.3` or newer, so the build JDK must be 25+ even though the produced
-artifact targets 17.
+Main sources compile with `--release 17`; test sources compile with `--release 27`, so the build JDK must be 27+ even
+though the produced artifact targets 17. The Maven Enforcer configuration checks only for a JDK of `25` or newer and
+Maven `3.6.3` or newer; on JDK 25 or 26 the build fails at test compilation with `release version 27 not supported`.
 
-The project inherits from `io.github.jinahya:jinahya-parent:1.0.9` and uses the Maven wrapper (`./mvnw`); no separately
+The project inherits from `io.github.jinahya:jinahya-parent:1.1.4` and uses the Maven wrapper (`./mvnw`); no separately
 installed Maven is required.
 
 ## Unit Tests
@@ -146,7 +146,7 @@ The external scripts are covered in more detail on [[External Integration Tests]
 
 The build configures:
 
-* Java 17 main compilation and Java 25 test compilation, with `-Xlint` enabled;
+* Java 17 main compilation and Java 27 test compilation, with `-Xlint` enabled;
 * Error Prone, NullAway, and Lombok on the annotation processor path;
 * Maven Enforcer checks for dependency convergence, JDK 25+, and Maven 3.6.3+;
 * an `Automatic-Module-Name` manifest entry of `com.github.jinahya.database.metadata.bind` (there is no
@@ -155,7 +155,7 @@ The build configures:
 * Mockito's subclass mock maker, through `src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`;
 * Apache License 2.0 header checks via `license-maven-plugin`;
 * JaCoCo coverage reporting;
-* Javadoc, JXR, Checkstyle, and PMD reporting plugins.
+* Javadoc, JXR, Checkstyle, and PMD reporting plugins (PMD pinned to a release that reads the build JDK's class files).
 
 CI runs on GitHub Actions (`.github/workflows/maven.yml`) for pushes and pull requests against `develop`, on Temurin
-JDK 25, executing `./mvnw -B verify` plus a SonarCloud analysis and a dependency-graph submission.
+JDK 27, executing `./mvnw -B verify` plus a SonarCloud analysis and a dependency-graph submission.

@@ -16,15 +16,15 @@ actually reported.
 | Item | Value |
 | --- | --- |
 | Maven coordinates | `io.github.jinahya:database-metadata-bind` |
-| Latest release | `4.5.1` |
-| Current source version | `4.5.2-SNAPSHOT` |
+| Latest release | `4.5.3` |
+| Current source version | `4.5.4-SNAPSHOT` |
 | Package | `com.github.jinahya.database.metadata.bind` |
 | Automatic module name | `com.github.jinahya.database.metadata.bind` |
 | Java main source/target | `17` |
-| Java test source/target | `25` |
-| Build JDK requirement | JDK `25` or newer (enforced) |
+| Java test source/target | `27` |
+| Build JDK requirement | JDK `27` or newer (test sources compile with `--release 27`; the enforcer checks `25`+) |
 | Maven requirement | Maven `3.6.3` or newer (enforced) |
-| Parent POM | `io.github.jinahya:jinahya-parent:1.0.9` |
+| Parent POM | `io.github.jinahya:jinahya-parent:1.1.4` |
 | License | Apache License 2.0 |
 
 ## Dependencies
@@ -40,7 +40,7 @@ The library carries one mandatory compile dependency and three optional ones:
 
 `jakarta.validation-api` and `jakarta.json.bind-api` are version-managed by
 `jakarta.platform:jakarta.jakartaee-bom:11.0.0`; `jakarta.xml.bind-api` is managed by
-`org.glassfish.jaxb:jaxb-bom:4.0.5`. Because all three are `provided` and `optional`, they are not pulled into your
+`org.glassfish.jaxb:jaxb-bom:4.0.9`. Because all three are `provided` and `optional`, they are not pulled into your
 build transitively; add whichever you actually use. Nothing in `Context` or the binding of result sets requires them at
 runtime.
 

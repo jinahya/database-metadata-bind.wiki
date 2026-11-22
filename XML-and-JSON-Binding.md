@@ -24,9 +24,9 @@ XML output is namespace-qualified: every element — each record's root element 
 the namespace published as `JakartaXmlBindingConstants.NAMESPACE_URI` = `https://github.com/jinahya/database-metadata-bind`,
 bound to the prefix `dmb`.
 
-This changed after 4.5.2, whose output qualified only the root elements, left field elements unqualified, and used a
-provider-generated prefix (`ns2`). Documents written by 4.5.2 or earlier do not bind field values when read with a
-later version.
+This changed in 4.5.3. Earlier versions qualified only the root elements, left field elements unqualified, and used a
+provider-generated prefix (`ns2`). Documents written by 4.5.2 or earlier do not bind field values when read with 4.5.3
+or later.
 
 Each bound type carries its own `@XmlRootElement` name — `table`, `column`, `primaryKey`, and so on; see the table in
 [[API Reference]].
