@@ -147,7 +147,8 @@ The external scripts are covered in more detail on [[External Integration Tests]
 The build configures:
 
 * Java 17 main compilation and Java 27 test compilation, with `-Xlint` enabled;
-* Error Prone, NullAway, and Lombok on the annotation processor path;
+* Lombok on the annotation processor path (Error Prone and NullAway are listed there too but not enabled: the JSpecify
+  annotations are documentation, not a compiler-enforced contract);
 * Maven Enforcer checks for dependency convergence, JDK 25+, and Maven 3.6.3+;
 * an `Automatic-Module-Name` manifest entry of `com.github.jinahya.database.metadata.bind` (there is no
   `module-info.java` yet);

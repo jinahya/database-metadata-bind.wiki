@@ -98,6 +98,10 @@ inherit their 14 labels and deferrability values from the package-private `Porte
 The package is annotated with JSpecify `@NullMarked`, and nullable values are explicitly marked `@Nullable` in source.
 JSpecify is the library's only mandatory compile dependency.
 
+Nullness follows the specification: a value is `@Nullable` where the `DatabaseMetaData` documentation says "may be
+null", and non-null otherwise. A driver that deviates — omitting a column, or reporting `NULL` where the specification
+does not allow it — can still leave a non-null value `null`, so code that must tolerate such drivers should check.
+
 Practical implications:
 
 * catalog and schema values may be `null`;
