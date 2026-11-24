@@ -94,7 +94,6 @@ database-specific profile.
 | `testcontainers-mssqlserver` | `src/test/java-testcontainers-mssqlserver` | `TestContainers_SQLServer_IT` |
 | `testcontainers-mysql` | `src/test/java-testcontainers-mysql` | `TestContainers_MySQL_IT` |
 | `testcontainers-oracle-free` | `src/test/java-testcontainers-oracle-free` | `TestContainers_OracleFree_IT` |
-| `testcontainers-oracle-xe` | `src/test/java-testcontainers-oracle-xe` | `TestContainers_OracleXE_IT` |
 | `testcontainers-postgresql` | `src/test/java-testcontainers-postgresql` | `TestContainers_PostgreSQL_IT` |
 
 ```sh
@@ -115,7 +114,6 @@ available, so these profiles degrade gracefully on a machine without a daemon.
 | MariaDB | `mariadb:latest` |
 | MySQL | `mysql:lts` |
 | Oracle Free | `container-registry.oracle.com/database/free:latest-lite` |
-| Oracle XE | `gvenzl/oracle-xe:latest-faststart` |
 | PostgreSQL | `postgres:latest` |
 | SQL Server | `mcr.microsoft.com/mssql/server:2025-latest` |
 
